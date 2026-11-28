@@ -1,4 +1,4 @@
-"""prefix_levels.py — One map per depth for a drawn clue whose area names start with a code (phone area codes...).
+"""prefix_groups.py — One map per depth for a drawn clue whose area names start with a code (phone area codes...).
 
 The drawn parquet stays the source. For every depth worth showing, a parquet of its own is written next to it
 (reg_phonenumbers_00003.d1.parquet): the areas whose names start the same way are UNITED into one area, named and

@@ -1,4 +1,4 @@
-"""anki_map.py — Paint a clue's regions on a pre-made country SVG (made by src/maps/country_to_svg.py).
+"""svg_map.py — Paint a clue's regions on a pre-made country SVG (made by src/maps/country_to_svg.py).
 
 The base SVG carries its lon/lat -> pixel transform on the root <svg> (data-lon0, data-cos-lat0, data-scale,
 data-off-x, data-off-y), so a region can be projected without rebuilding the map.

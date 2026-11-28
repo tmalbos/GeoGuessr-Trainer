@@ -17,10 +17,10 @@ from fastapi import HTTPException, Request
 from src.api.deps import get_ctx
 from src.explore.country_clues.badges import medal_for
 from src.explore.country_clues.edit_mode.uploads.csvs import AreasError, build_areas, read_rows
+from src.explore.country_clues.prefix_groups import build_levels
 from src.explore.country_clues.regional_stain_areas import _borders, _outline
 from src.geo.local_geo import CountryAreaMissingError
 from src.geo.pinpoint import area_km2
-from src.geo.prefix_levels import build_levels
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -46,7 +46,7 @@ STAGE_KINDS = ("image", "csv", "geometry")
 _LOCK = threading.Lock()
 
 # The overlay of a clue sits next to its geometry file and shares its name: reg_roads_00003.overlay.svg
-# So do the per-depth maps of a prefix-coloured clue (see prefix_levels.py): reg_phonenumbers_00003.d1.parquet
+# So do the per-depth maps of a prefix-coloured clue (see prefix_groups.py): reg_phonenumbers_00003.d1.parquet
 ASSET_RE = re.compile(r"(nat|reg)_[a-z]+_\d{5}(\.(?:overlay|d\d{1,2}))?\.(webp|svg|csv|parquet)")
 TOKEN_RE = re.compile(r"[0-9a-f]{32}")
 

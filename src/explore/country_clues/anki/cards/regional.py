@@ -9,8 +9,8 @@ import geopandas as gpd
 import shapely
 from fastapi import HTTPException
 
+from src.explore.country_clues.anki.svg_map import overlay_regions
 from src.explore.country_clues.clues import CLUES_DIR
-from src.geo.anki_map import overlay_regions
 
 MAPS_DIR = (
     Path(__file__).parents[5] / "data" / "maps"
