@@ -27,16 +27,6 @@ logger = logging.getLogger("uvicorn.error")
 CLUES_DIR = Path(__file__).parents[3] / "data" / "clues"
 STAGING = CLUES_DIR / ".staging"
 
-# Keep in sync with frontend/src/pages/Explore/clues/tags.js
-LOCATION_TAGS = ["Urban", "Rural", "Anywhere"]
-GENERAL_TAGS = [
-    "Architecture", "Phone Numbers", "Postal Codes", "Landscape", "Vegetation",
-    "Infrastructure", "Vehicle", "License Plate", "Flags", "Roads", "Subdivision Names",
-    "City Names", "Agriculture", "Soil", "Brand", "Language", "Script", "Road Sign",
-    "Electricity Pole", "Bollard", "National Parks", "Biome", "Religion",
-    "Animals", "Google Car", "Copyright", "Camera Generation", "Camera", "Coverage",
-]  # fmt: skip
-
 KINDS = ("image", "svg", "csv", "polygons", "lines", "points")
 
 AREA_KINDS = ("svg", "csv", "polygons", "lines", "points")  # what says which part of the country
