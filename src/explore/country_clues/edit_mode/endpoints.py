@@ -29,10 +29,8 @@ from src.explore.country_clues.clues import (
     AREA_KINDS,
     ASSET_RE,
     CLUES_DIR,
-    GENERAL_TAGS,
     GEOM_KINDS,
     KINDS,
-    LOCATION_TAGS,
     STAGE_KINDS,
     STAGING,
     TOKEN_RE,
@@ -53,6 +51,7 @@ from src.explore.country_clues.clues import (
     base,
 )
 from src.explore.country_clues.country_projection import projection_for
+from src.explore.country_clues.edit_mode.auto_fillers.tags import GENERAL_TAGS, LOCATION_TAGS
 from src.explore.country_clues.edit_mode.draw.canvas import (
     Item,
     _canvas,

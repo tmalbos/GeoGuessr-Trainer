@@ -18,10 +18,8 @@ from src.explore.country_clues.clues import (
     _LOCK,
     ASSET_RE,
     CLUES_DIR,
-    GENERAL_TAGS,
     GEOM_KINDS,
     KINDS,
-    LOCATION_TAGS,
     _apply_medal,
     _cc,
     _load,
@@ -35,6 +33,7 @@ from src.explore.country_clues.clues import (
     _write_overlay,
 )
 from src.explore.country_clues.country_projection import projection_for
+from src.explore.country_clues.edit_mode.auto_fillers.tags import GENERAL_TAGS, LOCATION_TAGS
 from src.explore.country_clues.regional_map_overlay import _render_overlay
 from src.explore.export_clues import FORMAT, KEEP
 

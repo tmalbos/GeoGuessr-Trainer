@@ -11,7 +11,8 @@ from src.api.deps import get_ctx
 from src.explore.country_clues.anki.anki_connect import AnkiNotRunningError
 from src.explore.country_clues.anki.cards.national import national_card
 from src.explore.country_clues.anki.cards.regional import _add_regional, regional_card
-from src.explore.country_clues.clues import CLUES_DIR, GENERAL_TAGS, _cc, _load
+from src.explore.country_clues.clues import CLUES_DIR, _cc, _load
+from src.explore.country_clues.edit_mode.auto_fillers.tags import GENERAL_TAGS
 
 router = APIRouter()
 
