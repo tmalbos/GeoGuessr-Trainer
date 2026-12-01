@@ -21,6 +21,8 @@
 /* NOTE line under the clue text: the area that was clicked */
 .clue-note { margin: 12px 0 0; font-size: 22px; line-height: 1.35; }
 .clue-note b { color: var(--sea-hi); }
+/* Overlays of the clicked area (phone number clues) */
+.clue-overlays { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
 
 /* The extra_info of the clicked area, shown below the clue text, its name to the left of the image */
 .area-info { display: flex; align-items: center; gap: 8px; margin-top: 12px; }

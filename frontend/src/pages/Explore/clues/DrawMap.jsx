@@ -92,6 +92,19 @@ function CategoryImage({ name, value, look, onChange, onLook }) {
   </div>;
 }
 
+// Phone number clues: the overlays of one category (shown on the card only after its area is clicked).
+function OverlayList({ items, onChange }) {
+  const set = (i, v) => onChange(items.map((x, k) => (k === i ? v : x)));
+  return <div className="dm-ovl">
+    <div className="dm-ovl-head"><b>Overlays</b>
+      <button type="button" className="btn ghost" onClick={() => onChange([...items, ""])}>+ Add</button></div>
+    {items.map((t, i) => <div className="dm-ovl-row" key={i}>
+      <input type="text" value={t} aria-label={`Overlay ${i + 1}`} placeholder="e.g. 41" onChange={(e) => set(i, e.target.value)} />
+      <button type="button" className="rate-clear" aria-label={`Remove overlay ${i + 1}`} onClick={() => onChange(items.filter((_, k) => k !== i))}>×</button>
+    </div>)}
+  </div>;
+}
+
 /** Draw a regional clue as colored categories on its country. Fill = the subdivision you click (level chosen on the map's top-left);
  *  paint = freeform strokes clipped to the outline. Everything you draw goes into the selected category (a color slot, named
  *  "Unnamed N" until renamed in the bar under the toolbar). Shift + wheel cycles through the used colors and one new one
@@ -100,7 +113,7 @@ function CategoryImage({ name, value, look, onChange, onLook }) {
  *  (null when nothing is drawn). `trailing` goes at the end of the toolbar row (the Import | Draw switch).
  *  Lock (toolbar): remembers the zoom and position on screen as `{ k, fx, fy }` (see ZoomableRegion) and hands it to `onView`;
  *  the card then opens on that framing instead of the whole country. `storedView` is the framing already locked (null = none). */
-export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, showNames, prefixColors, stored, storedView, onView, maxH, onMaxH, projection }) {
+export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, showNames, prefixColors, stored, storedView, onView, maxH, onMaxH, projection, overlaysOn, storedOverlays, onOverlays }) {
   const [base, setBase] = useState(null);
   const [err, setErr] = useState("");
   const [level, setLevel] = useState(0);
@@ -122,6 +135,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
   const [colored, setColored] = useState(true);
   const [colorOpen, setColorOpen] = useState(false);
   const [looks, setLooks] = useState({}); // color slot -> { blur, maxH } of that category's image
+  const [ovl, setOvl] = useState({}); // color slot -> overlays of that category (phone number clues)
   const [locked, setLocked] = useState(storedView ?? null); // { k, fx, fy }: the framing the card opens on
   const viewApplied = useRef(false);
   const known = useRef(new Set()); // gids of the shapes the server already holds: their geometry is not sent again
@@ -203,6 +217,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
         setItems(parts.map((coordinates, slot) => ({ op: "shape", slot, gid: newGid(), geometry: { type: "MultiPolygon", coordinates } })));
         setImages(Object.fromEntries((g.extras ?? []).map((x, i) => [at.get(g.names[i]), x]).filter(([, x]) => x.startsWith("data:image/"))));
         setLooks(Object.fromEntries(g.names.map((n, i) => [at.get(n), { blur: !!g.extra_blurs?.[i], maxH: g.extra_heights?.[i] || null }])));
+        setOvl(Object.fromEntries(names.map((n, slot) => [slot, storedOverlays?.[n] ?? []])));
         setColored(g.colors.some((c) => c.toLowerCase() !== PALE));
       })
       .catch((e) => !off && setErr(errorText(e)));
@@ -243,6 +258,20 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
   }, [items, images, looks, custom, cc, colored]);
   useEffect(() => { setDrawBusy(busy); }, [busy]);
   useEffect(() => () => setDrawBusy(false), []);
+
+  // Overlays of every used category, by category name: the clue editor saves them with the clue.
+  const overlaysRef = useRef(onOverlays);
+  overlaysRef.current = onOverlays;
+  useEffect(() => {
+    if (!overlaysRef.current) return;
+    const out = {};
+    for (const s of new Set(items.filter((i) => i.op !== "erase").map((i) => i.slot))) {
+      const list = (ovl[s] ?? []).map((t) => t.trim()).filter(Boolean);
+      const key = nameOf(s);
+      if (list.length) out[key] = [...new Set([...(out[key] ?? []), ...list])];
+    }
+    overlaysRef.current(out);
+  }, [items, ovl, custom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const proj = useMemo(() => { const bb = base && bboxOf(base); return bb ? makeProjection(projection, bb, false, [base]) : null; }, [base, projection]);
   // A new projection moves everything on the map: start again from the whole country and drop the locked framing.
@@ -591,7 +620,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
       {painting && <input type="range" min="4" max="80" value={size} aria-label="Brush size" title="Brush size" onChange={(e) => setSize(Number(e.target.value))} />}
       <i className="ed-sep" />
       <button type="button" className="ed-tool" aria-label="Undo" title="Undo" disabled={!items.length} onClick={() => setItems((it) => it.slice(0, -1))}>↶</button>
-      <button type="button" className="ed-tool" aria-label="Clear" title="Clear all" disabled={!items.length} onClick={() => { setItems([]); setImages({}); setLooks({}); }}>×</button>
+      <button type="button" className="ed-tool" aria-label="Clear" title="Clear all" disabled={!items.length} onClick={() => { setItems([]); setImages({}); setLooks({}); setOvl({}); }}>×</button>
       <button type="button" className="ed-tool" aria-pressed={!!locked} aria-label={locked ? "Unlock view" : "Lock view"} disabled={!proj}
         title={locked ? "Unlock view (the card shows the whole map)" : "Lock view: the card opens on the zoom and position on screen now"} onClick={toggleLock}>
         <svg {...ico}><rect x="5" y="11" width="14" height="9" rx="2" /><path d={locked ? "M8 11V8a4 4 0 0 1 8 0v3" : "M8 11V8a4 4 0 0 1 7.5-2"} /></svg></button>
@@ -618,6 +647,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
         {dup && <span className="err">Another category has this name: they will merge.</span>}
       </div>
       {used.includes(sel) && <CategoryImage key={sel} name={sel} value={images[sel]} look={looks[sel]} onChange={setImage} onLook={setLook} />}
+      {overlaysOn && used.includes(sel) && <OverlayList key={`ov-${sel}`} items={ovl[sel] ?? []} onChange={(l) => setOvl((o) => ({ ...o, [sel]: l }))} />}
     </div>}
   </>;
 }

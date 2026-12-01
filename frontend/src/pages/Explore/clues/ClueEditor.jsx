@@ -112,6 +112,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
   const [showNames, setShowNames] = useState(clue?.show_names !== false); // drawn areas: print their names on the map (on by default)
   const [prefixColors, setPrefixColors] = useState(!!clue?.prefix_colors); // drawn areas: colour by the start of the names (area codes...)
   const [view, setView] = useState(clue?.view ?? null); // drawn areas: the zoom / pan the card opens on (null = the whole country)
+  const [overlays, setOverlays] = useState(clue?.overlays ?? {}); // phone number map clues: category name -> overlays
   const [projection, setProjection] = useState(clue?.projection ?? "flat"); // the country's rule from Settings (not editable per clue)
   const [img, setImg] = useState({ has: !!clue?.image, sig: ":0" }); // reported by ClueImage
   // The media slot: an image (handled by ClueImage), or an SVG / CSV / geometry staged here.
@@ -148,6 +149,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
   const isImage = mainKind === "image";
   const showArea = scope === "reg" && isImage; // a photo needs a region; an SVG/CSV/geometry is its own
   const drawing = scope === "reg" && tab === "draw";
+  const phoneOverlays = drawing && !isImage && general === "Phone Numbers"; // each category can list overlays (phone number map clues)
   // Import: the size the incoming picture will have, so its box has the final height before it has downloaded.
   const streetView = prefill?.mediaText ? [16, 9] : null;
   const reserve = prefill?.scope === "reg" ? streetView : prefill?.aspect ?? streetView;
@@ -183,7 +185,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
 
   // Only ratings set by hand count as "changes": the automatic ones alone shouldn't make a fresh form look dirty.
   const snapshot = () => JSON.stringify([scope, info, general, location, RATINGS.map(([k]) => (manual[k] ? rating[k] : null)), blur, maxH, showNames, prefixColors,
-    view, img.sig, source, relations, notes, mainKind, media.upload?.token ?? "", area.kind, area.upload?.token ?? ""]);
+    view, overlays, img.sig, source, relations, notes, mainKind, media.upload?.token ?? "", area.kind, area.upload?.token ?? ""]);
   const initial = useRef(snapshot());
   const dirty = snapshot() !== initial.current;
   const requestClose = () => (dirty ? setConfirm(true) : onClose());
@@ -378,6 +380,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
       max_height: isImage || drawing ? maxH : null,
       show_names: isImage || showNames,
       prefix_colors: namedAreas && prefixColors,
+      overlays: phoneOverlays ? overlays : {},
       view: drawing || showArea ? view : null,
       frequency: num(rating.frequency), ease: num(rating.ease), reliability: num(rating.reliability),
       source: source.trim(),
@@ -460,7 +463,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
       {/* Same grid as the clue card: media on the left, body on the right. */}
       <div className="clue ed-clue">
         <div className="ed-left" ref={colRef}>
-          {drawing ? <DrawMap cc={cc} stage={stageInput} onResult={takeDrawn} trailing={modeToggle} optionsEl={chkEl} showNames={showNames} prefixColors={prefixColors} stored={clue?.polygons ?? null} storedView={view} onView={setView} maxH={maxH} onMaxH={setMaxH} projection={projection} /> : <ClueImage ref={imgApi} current={imageGone ? null : clue?.image ? fileUrl(cc, clue.image, clue.rev) : null} colRef={colRef} overlay={badges}
+          {drawing ? <DrawMap cc={cc} stage={stageInput} onResult={takeDrawn} trailing={modeToggle} optionsEl={chkEl} showNames={showNames} prefixColors={prefixColors} stored={clue?.polygons ?? null} storedView={view} onView={setView} maxH={maxH} onMaxH={setMaxH} projection={projection} overlaysOn={phoneOverlays} storedOverlays={clue?.overlays ?? null} onOverlays={setOverlays} /> : <ClueImage ref={imgApi} current={imageGone ? null : clue?.image ? fileUrl(cc, clue.image, clue.rev) : null} colRef={colRef} overlay={badges}
             preview={mediaPreview} incoming={incoming}
             regionSlot={showArea} onOverlay={setOvEl} loading={mediaBusy || (!!prefill?.pending && !mainKind)} reserve={reserve}
             onOtherFile={(f) => takeMedia({ file: f })} onOtherText={(t) => takeMedia({ text: t })} onRemove={removeMedia}

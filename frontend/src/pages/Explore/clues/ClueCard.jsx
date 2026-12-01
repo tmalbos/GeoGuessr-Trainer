@@ -167,6 +167,8 @@ export default function ClueCard({ cc, clue, editing, onDelete, onEdit, dragging
       <p className="clue-info"><RichText text={clue.info} /></p>
       {pick && !pick.extra && <p className="clue-note"><b>NOTE:</b> {pick.name}</p>}
       {pick?.extra && <AreaInfo pick={pick} />}
+      {pick && clue.overlays?.[pick.name]?.length > 0 && <div className="clue-overlays"><b>Overlays</b>
+        {clue.overlays[pick.name].map((o) => <span key={o} className="chip neutral">{o}</span>)}</div>}
       <RelationLine type="same_as" clue={clue} open={shown} nameOf={nameOf} onToggle={toggleOpen} />
       <RelationLine type="similar_to" clue={clue} open={shown} nameOf={nameOf} onToggle={toggleOpen} />
     </div>

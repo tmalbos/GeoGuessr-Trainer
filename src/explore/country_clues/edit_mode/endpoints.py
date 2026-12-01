@@ -230,6 +230,9 @@ class ClueBody(BaseModel):
     files: dict[str, str] = {}  # kind -> staging token
     remove: list[str] = []  # kinds of the clue's own files to delete (e.g. the media changed type)
     deck: str = ""  # deck (group) the clue belongs to; empty = the last one used
+    overlays: dict[
+        str, list[str]
+    ] = {}  # phone number map clues: category name -> overlays, shown only once its area is clicked
 
 
 def _validate(b: ClueBody, have: set[str] | frozenset[str] = frozenset()) -> tuple[str, str]:
@@ -266,6 +269,18 @@ def _clean_source(b: ClueBody) -> str | None:
     if len(url) > 500 or not URL_RE.fullmatch(url):
         raise HTTPException(422, "The source must be a link starting with http:// or https://")
     return url
+
+
+def _clean_overlays(b: ClueBody, general: str, has_image: bool) -> dict[str, list[str]] | None:
+    """The overlays of each category, or None. Only a map-only Phone Numbers clue keeps them."""
+    if b.scope != "reg" or general != "Phone Numbers" or has_image:
+        return None
+    out: dict[str, list[str]] = {}
+    for name, items in b.overlays.items():
+        clean = list(dict.fromkeys(s.strip() for s in items if s.strip()))
+        if name.strip() and clean:
+            out[name.strip()] = clean
+    return out or None
 
 
 @router.get("/clues/{cc}/geo/{name}")
@@ -330,6 +345,9 @@ def add_clue(cc: str, body: ClueBody, request: Request):
             entry = {k: v for k, v in entry.items() if v is not None}
             if "image" not in entry:
                 entry.pop("blur", None)
+            overlays = _clean_overlays(body, general, "image" in entry)
+            if overlays:
+                entry["overlays"] = overlays
             geo_kind = next((k for k in GEOM_KINDS if k in names), None)
             if body.scope == "reg" and geo_kind:
                 svg = _render_overlay(
@@ -542,6 +560,9 @@ def update_clue(cc: str, clue_id: str, body: ClueBody, request: Request):
             entry = {k: v for k, v in entry.items() if v is not None}
             if "image" not in entry:
                 entry.pop("blur", None)
+            overlays = _clean_overlays(body, general, "image" in entry)
+            if overlays:
+                entry["overlays"] = overlays
             geo_kind = next((k for k in GEOM_KINDS if entry.get(k)), None)
             if entry["scope"] == "reg" and geo_kind:
                 # A geometry file that is being overwritten is still the staged one at this point.

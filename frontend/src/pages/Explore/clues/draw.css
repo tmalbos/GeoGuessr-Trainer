@@ -39,6 +39,11 @@
 .dm-status { margin-left: 8px; font-size: 12px; }
 .dm-cats { display: grid; gap: 8px; }
 .dm-cat { display: grid; gap: 8px; min-width: 0; }
+.dm-ovl { display: grid; gap: 6px; }
+.dm-ovl-head { display: flex; align-items: center; gap: 10px; }
+.dm-ovl-head .btn { padding: 4px 12px; }
+.dm-ovl-row { display: flex; align-items: center; gap: 8px; }
+.dm-ovl-row input { max-width: 220px; }
 
 /* Import | Draw switch, at the right end of the media toolbar */
 .ed-mode { margin-left: auto; display: inline-flex; flex-shrink: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
