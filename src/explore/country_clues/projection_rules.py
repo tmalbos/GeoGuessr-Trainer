@@ -1,4 +1,4 @@
-"""country_projection.py — Map projection per country (a Settings rule), used by every regional clue of that country.
+"""projection_rules.py — Map projection per country (a Settings rule), used by every regional clue of that country.
 
 Rules live in data/local_settings.json as `country_projections: {CC: kind}`. A country without a rule uses "flat".
 The pre-drawn overlay SVG of a regional clue bakes the projection in, so saving a changed rule redraws the overlays
@@ -19,7 +19,7 @@ from src.explore.country_clues.clues import (
     _save,
     _write_overlay,
 )
-from src.explore.country_clues.map_projection import KINDS, make_projection
+from src.explore.country_clues.projections import KINDS, make_projection
 from src.explore.country_clues.regional_map_overlay import _render_overlay
 from src.explore.country_clues.regional_stain_areas import _outline
 from src.shared import prefs

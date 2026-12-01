@@ -31,7 +31,7 @@ from src.explore.country_clues.edit_mode.uploads.geospatial_files import (
     PREVIEW_PRECISION,
     _shades_of,
 )
-from src.explore.country_clues.map_projection import make_projection
+from src.explore.country_clues.projections import make_projection
 from src.explore.country_clues.regional_stain_areas import _borders, _outline
 
 logger = logging.getLogger("uvicorn.error")
@@ -170,7 +170,7 @@ def render_overlay(
 
     outline / borders: lon/lat shapely geometries (or None), already simplified together. layers:
     [(geometries, shades)] where `geometries` are the singular parts of the clue's file and `shades` has
-    one int per geometry. projection: one of map_projection.KINDS (the editor and the card draw with the same one).
+    one int per geometry. projection: one of projections.KINDS (the editor and the card draw with the same one).
     """
     everything = [
         g

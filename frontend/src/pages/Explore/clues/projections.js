@@ -1,5 +1,5 @@
 // Map projections of the regional clue maps. The editors and the card draw with the SAME one (a clue stores its choice),
-// and the server's pre-drawn overlay repeats these formulas in src/explore/country_clues/map_projection.py: keep them in step.
+// and the server's pre-drawn overlay repeats these formulas in src/explore/country_clues/projections.py: keep them in step.
 //   flat     plain map, longitudes squeezed by the cosine of the middle latitude (the default)
 //   mercator like web maps (stretches towards the poles); the only one the real map can be shown behind
 //   conic    Albers equal-area cone fitted to the country's latitudes: best for wide countries far from the equator

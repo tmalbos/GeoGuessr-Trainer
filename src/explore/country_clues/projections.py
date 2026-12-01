@@ -1,4 +1,4 @@
-"""map_projection.py — The map projections a regional clue can be drawn in.
+"""projections.py — The map projections a regional clue can be drawn in.
 
 A clue stores its choice (`projection`); the editor, the card and the pre-drawn overlay all use it.
 The formulas repeat the ones in frontend/src/pages/Explore/clues/projections.js: keep them in step.

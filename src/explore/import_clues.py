@@ -32,8 +32,8 @@ from src.explore.country_clues.clues import (
     _valid,
     _write_overlay,
 )
-from src.explore.country_clues.country_projection import projection_for
 from src.explore.country_clues.edit_mode.auto_fillers.tags import GENERAL_TAGS, LOCATION_TAGS
+from src.explore.country_clues.projection_rules import projection_for
 from src.explore.country_clues.regional_map_overlay import _render_overlay
 from src.explore.export_clues import FORMAT, KEEP
 

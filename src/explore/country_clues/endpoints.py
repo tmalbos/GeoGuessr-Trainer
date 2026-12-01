@@ -19,7 +19,7 @@ from src.explore.country_clues.clues import (
     _load,
     _summary,
 )
-from src.explore.country_clues.country_projection import projection_for
+from src.explore.country_clues.projection_rules import projection_for
 from src.explore.country_clues.regional_map_overlay import recolour
 from src.explore.country_clues.subcontinents import SUBCONTINENTS
 from src.shared import prefs

@@ -50,7 +50,6 @@ from src.explore.country_clues.clues import (
     _write_overlay,
     base,
 )
-from src.explore.country_clues.country_projection import projection_for
 from src.explore.country_clues.edit_mode.auto_fillers.tags import GENERAL_TAGS, LOCATION_TAGS
 from src.explore.country_clues.edit_mode.draw.canvas import (
     Item,
@@ -67,6 +66,7 @@ from src.explore.country_clues.edit_mode.uploads.geospatial_files import (
     _to_geojson,
 )
 from src.explore.country_clues.edit_mode.uploads.images import _process_image
+from src.explore.country_clues.projection_rules import projection_for
 from src.explore.country_clues.regional_map_overlay import _render_overlay
 from src.explore.country_clues.regional_stain_areas import _outline
 from src.shared import prefs
