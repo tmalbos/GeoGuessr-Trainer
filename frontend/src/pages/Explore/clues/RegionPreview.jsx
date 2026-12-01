@@ -670,7 +670,11 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
   const land = outline ? shapes(outline, project).polys : "";
   const borders = base?.borders ? shapes(base.borders, project).lines : "";
 
-  const total = outline ? polyArea(outline, project) : 0;
+  // Pins are judged against what is VISIBLE: zoomed in, the country area on screen shrinks by the zoom factors,
+  // so a polygon only becomes a pin if it is still tiny compared to the window (not compared to the whole country).
+  const zoomX = focus ? FOCUS_K : zoom?.k ?? 1;
+  const zoomY = focus ? FOCUS_K : zoom?.kh ?? zoomX;
+  const total = (outline ? polyArea(outline, project) : 0) / (zoomX * zoomY);
   const plain = layers.filter((g) => !g.colors);
   const areaLayers = layers.filter((g) => g.colors); // named, colored areas (see areas.css)
   const split = plain.map((g) => (focus ? { rest: g, pins: [] } : splitPins(g, total, project)));
