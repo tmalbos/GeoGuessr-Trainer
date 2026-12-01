@@ -16,12 +16,16 @@ import math
 import operator
 import sys
 
-from constants import MINIMUM_AREA, MOSTLY_COVERS_THRESHOLD
 from shapely.geometry import GeometryCollection, MultiPolygon, Polygon, mapping, shape
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 from shapely.validation import make_valid
-from topo_io import get_feature_name
+
+from src.explore.country_clues.anki.svg_creator.constants import (
+    MINIMUM_AREA,
+    MOSTLY_COVERS_THRESHOLD,
+)
+from src.explore.country_clues.anki.svg_creator.topo_io import get_feature_name
 
 # ---- plain coordinate math (no shapely) ----
 

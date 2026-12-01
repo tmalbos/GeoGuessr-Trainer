@@ -274,13 +274,15 @@ export default function ShadeDraw({ cc, stage, onResult, stored, storedView, onV
       lockTo(Math.min(Math.max(x + p[0] - d.p[0], 0), W - w), Math.min(Math.max(y + p[1] - d.p[1], 0), proj.H - h), w, h);
       return;
     }
+    const hasX = /[ew]/.test(d.mode); // edge handles only change one axis, corners change both
+    const hasY = /[ns]/.test(d.mode);
     const sx = d.mode.includes("e") ? 1 : -1;
     const sy = d.mode.includes("s") ? 1 : -1;
     const ax = sx > 0 ? x : x + w;
     const ay = sy > 0 ? y : y + h;
-    const nw = Math.min(Math.max(sx * (p[0] - ax), W / MAX_ZOOM), sx > 0 ? W - ax : ax);
-    const nh = Math.min(Math.max(sy * (p[1] - ay), proj.H / MAX_ZOOM), sy > 0 ? proj.H - ay : ay);
-    lockTo(sx > 0 ? ax : ax - nw, sy > 0 ? ay : ay - nh, nw, nh);
+    const nw = hasX ? Math.min(Math.max(sx * (p[0] - ax), W / MAX_ZOOM), sx > 0 ? W - ax : ax) : w;
+    const nh = hasY ? Math.min(Math.max(sy * (p[1] - ay), proj.H / MAX_ZOOM), sy > 0 ? proj.H - ay : ay) : h;
+    lockTo(hasX ? (sx > 0 ? ax : ax - nw) : x, hasY ? (sy > 0 ? ay : ay - nh) : y, nw, nh);
   };
   const lockUp = (e) => {
     if (lockDrag.current) e.stopPropagation();
@@ -382,10 +384,10 @@ export default function ShadeDraw({ cc, stage, onResult, stored, storedView, onV
             <rect x={lockBox.x} y={lockBox.y} width={lockBox.w} height={lockBox.h} fill="none" stroke="transparent" strokeWidth="14"
               vectorEffect="non-scaling-stroke" style={{ pointerEvents: "stroke", cursor: "move" }}
               onPointerDown={lockDown("move")} onPointerMove={lockMove} onPointerUp={lockUp} onPointerCancel={lockUp} />
-            {[["nw", 0, 0], ["ne", 1, 0], ["sw", 0, 1], ["se", 1, 1]].map(([m, cx, cy]) => <rect key={m}
+            {[["nw", 0, 0], ["n", 0.5, 0], ["ne", 1, 0], ["e", 1, 0.5], ["se", 1, 1], ["s", 0.5, 1], ["sw", 0, 1], ["w", 0, 0.5]].map(([m, cx, cy]) => <rect key={m}
               x={lockBox.x + cx * lockBox.w - (view.w / W) * 12} y={lockBox.y + cy * lockBox.h - (view.w / W) * 12}
               width={(view.w / W) * 24} height={(view.w / W) * 24} fill="#ffd04d" stroke="#0d1117" strokeWidth="1" vectorEffect="non-scaling-stroke"
-              style={{ cursor: m === "nw" || m === "se" ? "nwse-resize" : "nesw-resize" }}
+              style={{ cursor: { nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize" }[m] }}
               onPointerDown={lockDown(m)} onPointerMove={lockMove} onPointerUp={lockUp} onPointerCancel={lockUp} />)}
           </>}
           {live && <path d={pathOf(live)} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeWidth={unit}

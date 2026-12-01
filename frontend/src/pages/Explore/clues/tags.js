@@ -5,7 +5,7 @@ export const LOCATION_TAGS = ["Urban", "Rural", "Anywhere"];
 export const GENERAL_TAGS = [
   "Architecture", "Phone Numbers", "Postal Codes", "Landscape", "Vegetation",
   "Infrastructure", "Vehicle", "License Plate", "Flags", "Roads", "Subdivision Names",
-  "City Names", "Agriculture", "Soil", "Brand", "Language", "Script", "Road Sign",
+  "Cities", "Agriculture", "Soil", "Brand", "Language", "Script", "Road Sign",
   "Electricity Pole", "Bollard", "National Parks", "Biome", "Religion",
   "Animals", "Google Car", "Copyright", "Camera Generation", "Camera", "Coverage",
 ];
@@ -21,7 +21,7 @@ export const RATINGS = [
 export const DEFAULT_LOCATION = {
   "Architecture": "Urban", "Phone Numbers": "Urban", "Postal Codes": "Urban", "Landscape": "Anywhere",
   "Vegetation": "Rural", "Infrastructure": "Anywhere", "Vehicle": "Anywhere", "License Plate": "Anywhere",
-  "Flags": "Urban", "Roads": "Anywhere", "Subdivision Names": "Anywhere", "City Names": "Anywhere",
+  "Flags": "Urban", "Roads": "Anywhere", "Subdivision Names": "Anywhere", "Cities": "Anywhere",
   "Agriculture": "Rural", "Soil": "Rural", "Brand": "Urban", "Language": "Anywhere", "Script": "Anywhere",
   "Road Sign": "Anywhere", "Electricity Pole": "Anywhere", "Bollard": "Rural", "National Parks": "Rural",
   "Biome": "Anywhere", "Religion": "Urban",
@@ -122,7 +122,7 @@ const CAMERA = svg(
 export const CATEGORY_ICONS = {
   "Architecture": "🏛️", "Phone Numbers": "📞", "Postal Codes": "✉️", "Landscape": "⛰️", "Vegetation": "🌿",
   "Infrastructure": "🏗️", "Vehicle": "🚗", "License Plate": PLATE, "Flags": "🚩", "Roads": "🛣️",
-  "Subdivision Names": "🗺️", "City Names": "🏙️", "Agriculture": "🌾", "Soil": "🟤", "Brand": "🏷️",
+  "Subdivision Names": "🗺️", "Cities": "🏙️", "Agriculture": "🌾", "Soil": "🟤", "Brand": "🏷️",
   "Language": "💬", "Script": "🔤", "Road Sign": STOP, "Electricity Pole": POLE, "Bollard": BOLLARD,
   "National Parks": "🏞️", "Biome": "🌲", "Religion": "🛐",
   "Animals": ANIMALS, "Google Car": GOOGLE_CAR, "Copyright": COPYRIGHT, "Camera Generation": CAMERA_GENERATION,

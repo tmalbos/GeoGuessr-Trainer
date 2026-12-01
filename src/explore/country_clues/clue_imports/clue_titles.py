@@ -15,7 +15,7 @@ DEFAULT_LOCATION = {
     "Flags": "Urban",
     "Roads": "Anywhere",
     "Subdivision Names": "Anywhere",
-    "City Names": "Anywhere",
+    "Cities": "Anywhere",
     "Agriculture": "Rural",
     "Soil": "Rural",
     "Brand": "Urban",
@@ -165,7 +165,7 @@ CATEGORY_RULES: list[tuple[str, str]] = [
         ),
         "Roads",
     ),
-    (r"\b(town names?|city names?|place names?)\b", "City Names"),
+    (r"\b(town names?|city names?|place names?)\b", "Cities"),
     (
         r"\b(subdivisions?|provinces?|states?|regions?|parishes?|cantons?|counties?)\b",
         "Subdivision Names",

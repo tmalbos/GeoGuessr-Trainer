@@ -8,7 +8,10 @@ already-analyzed/clipped geometry (geometry.py) as plain arguments and
 produces strings -- it doesn't parse files or do spatial analysis itself.
 """
 
-from constants import (
+from shapely.geometry import mapping
+from unidecode import unidecode
+
+from src.explore.country_clues.anki.svg_creator.constants import (
     BORDER_COLOR,
     COUNTRIES_COLORS,
     GLACIER_COLOR,
@@ -19,10 +22,16 @@ from constants import (
     ROAD_COLOR,
     ROAD_STROKE_WIDTH,
 )
-from geometry import clean_to_geojson_dict, flatten_point_coords
-from shapely.geometry import mapping
-from topo_io import get_feature_name, hierarchical_name_id, point_full_chain, slugify
-from unidecode import unidecode
+from src.explore.country_clues.anki.svg_creator.geometry import (
+    clean_to_geojson_dict,
+    flatten_point_coords,
+)
+from src.explore.country_clues.anki.svg_creator.topo_io import (
+    get_feature_name,
+    hierarchical_name_id,
+    point_full_chain,
+    slugify,
+)
 
 
 def project_point(lon, lat, lon0, cos_lat0):

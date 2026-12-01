@@ -44,15 +44,25 @@ boundary is pixel-for-pixel the same shape as its Land-layer path.
 import sys
 
 import shapely
-from geometry import extract_polygons, flatten_point_coords, to_multi_or_single_polygon
 from shapely.geometry import MultiPoint, Point
 from shapely.geometry import MultiPolygon as ShapelyMultiPolygon
 from shapely.geometry import Polygon as ShapelyPolygon
 from shapely.ops import transform, voronoi_diagram
 from shapely.strtree import STRtree
 from shapely.validation import make_valid
-from svg_render import project_point
-from topo_io import get_feature_name, group_depth, hierarchical_name_id, point_group_key
+
+from src.explore.country_clues.anki.svg_creator.geometry import (
+    extract_polygons,
+    flatten_point_coords,
+    to_multi_or_single_polygon,
+)
+from src.explore.country_clues.anki.svg_creator.svg_render import project_point
+from src.explore.country_clues.anki.svg_creator.topo_io import (
+    get_feature_name,
+    group_depth,
+    hierarchical_name_id,
+    point_group_key,
+)
 
 # Lloyd relaxation passes. 0 = seeds stay exactly where the points are
 # (pure "everyone claims what is closest to them", so a point boxed in by

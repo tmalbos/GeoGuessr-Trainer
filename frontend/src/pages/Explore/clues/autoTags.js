@@ -29,7 +29,7 @@ const RULES = [
   ["Language", /\b(language|spoken|speaks?|dialect|idioma)\b/gi],
   ["Script", /\b(scripts?|alphabets?|cyrillic|arabic|diacritics?|accents?|letters?|characters?)\b/gi],
   ["Brand", /\b(brands?|shops?|stores?|supermarkets?|gas stations?|petrol|logos?|banks?|chains?|marcas?)\b/gi],
-  ["City Names", /\b(city names?|town names?|cit(y|ies)|towns?|villages?)\b/gi],
+  ["Cities", /\b(city names?|town names?|cit(y|ies)|towns?|villages?)\b/gi],
   ["Subdivision Names", /\b(provinces?|subdivisions?|prefectures?|counties|county|districts?|states?|regions? names?)\b/gi],
   ["National Parks", /\b(national parks?|nature reserves?|protected areas?)\b/gi],
   ["Biome", /\b(biomes?|tundra|savann?ahs?|rainforests?|taiga|steppe|jungle)\b/gi],

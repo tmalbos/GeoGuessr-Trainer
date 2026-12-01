@@ -17,8 +17,12 @@ import pathlib
 import re
 import sys
 
-from constants import NAME_FIELD_GUESSES, POINT_NAME_FIELD_GUESSES
 from unidecode import unidecode
+
+from src.explore.country_clues.anki.svg_creator.constants import (
+    NAME_FIELD_GUESSES,
+    POINT_NAME_FIELD_GUESSES,
+)
 
 # --group Locality fuzzy-matching knobs. Province and Department are
 # ALWAYS matched exactly -- fuzziness only ever applies to Locality, and

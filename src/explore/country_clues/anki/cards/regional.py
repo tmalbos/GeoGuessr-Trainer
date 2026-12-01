@@ -9,6 +9,7 @@ import geopandas as gpd
 import shapely
 from fastapi import HTTPException
 
+from src.explore.country_clues.anki.svg_creator.base_map import BaseMapError, ensure_base_svg
 from src.explore.country_clues.anki.svg_map import overlay_regions
 from src.explore.country_clues.clues import CLUES_DIR
 
@@ -37,15 +38,12 @@ def _regions(cc: str, clue: dict) -> tuple[dict, bool]:
     return {"Stain": shapely.union_all(geoms)}, False
 
 
-def regional_card(cc: str, country: str, tags: list[str], clue: dict) -> dict:
+def regional_card(cc: str, country: str, tags: list[str], clue: dict, local=None) -> dict:
     """The regional card: a map selection over the clue's polygons."""
     regions, named = _regions(cc, clue)
-    base = MAPS_DIR / f"{cc}.svg"
-    if not base.is_file():
-        raise HTTPException(404, f"No base map for {cc}. Make it with country_to_svg into {base}.")
     try:
-        svg = overlay_regions(base.read_text(encoding="utf-8"), regions)
-    except ValueError as e:
+        svg = overlay_regions(ensure_base_svg(cc, local, MAPS_DIR), regions)
+    except (BaseMapError, ValueError) as e:
         raise HTTPException(422, str(e)) from e
     multi = named and len(regions) > 1
     return {

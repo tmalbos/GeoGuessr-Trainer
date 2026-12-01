@@ -5,7 +5,7 @@ LOCATION_TAGS = ["Urban", "Rural", "Anywhere"]
 GENERAL_TAGS = [
     "Architecture", "Phone Numbers", "Postal Codes", "Landscape", "Vegetation",
     "Infrastructure", "Vehicle", "License Plate", "Flags", "Roads", "Subdivision Names",
-    "City Names", "Agriculture", "Soil", "Brand", "Language", "Script", "Road Sign",
+    "Cities", "Agriculture", "Soil", "Brand", "Language", "Script", "Road Sign",
     "Electricity Pole", "Bollard", "National Parks", "Biome", "Religion",
     "Animals", "Google Car", "Copyright", "Camera Generation", "Camera", "Coverage",
 ]  # fmt: skip

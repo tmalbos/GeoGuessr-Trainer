@@ -621,7 +621,7 @@ function Pin({ at: [x, y], className = "cl-poly", style, children, size = 1.5, .
  *  polygon. With `onStain(id)` each one can be clicked (or Enter / Space) to switch it off and on; an inactive stain is
  *  drawn grey, faint and dashed. A stain smaller than 2% of the country is drawn as a pin (see above).
  *  align="right": the country is drawn against the right edge of the box (used by the overlay on a clue photo). */
-export default function RegionPreview({ cc, layers, stains, onStain, onArea, selected, showNames, style, align, projection, zoom, onZoom, pan, focus, onUnfocus, label = "Map of the country with the region painted on it" }) {
+export default function RegionPreview({ cc, layers, stains, onStain, onArea, selected, showNames, style, align, projection, zoom, onZoom, pan, focus, onUnfocus, onPin, label = "Map of the country with the region painted on it" }) {
   const [base, setBase] = useState(undefined); // undefined = loading, null = not available
   const [stainColor, setStainColor] = useState(null);
   const [svgEl, setSvgEl] = useState(null);
@@ -731,7 +731,8 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
         {s.pts.map(([x, y], j) => <circle key={j} className="cl-pt" cx={x} cy={y} r="5" />)}
         {mergePins(pins, 1.5 / zk).map((p, j) => {
           const op = p.shade ? 0.85 * shadeFactor(p.shade) : null;
-          return <Pin key={`pin-${j}`} at={p.at} size={1.5 / zk} style={op != null ? { fillOpacity: op, strokeOpacity: op } : undefined} />;
+          return <Pin key={`pin-${j}`} at={p.at} size={1.5 / zk} style={op != null ? { fillOpacity: op, strokeOpacity: op } : undefined}
+            className={onPin ? "cl-poly pin-click" : "cl-poly"} onClick={onPin ? (e) => { e.stopPropagation(); onPin(proj.inv(p.at)); } : undefined} />;
         })}
       </g>;
     })}

@@ -27,7 +27,6 @@ v2 design:
 
 import argparse
 import json
-import math
 import pathlib
 import sys
 import time
@@ -35,34 +34,34 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from constants import (
-    COUNTRIES_COLORS,
-    HEIGHT,
+from grouping import assign_land_owners, build_land_group_geometries
+from overlay_fill import fill_overlay_gaps
+from shapely.ops import unary_union
+from voronoi import build_area_code_geometries, project_geometry
+
+from src.explore.country_clues.anki.svg_creator.base_map import (
+    Projection,
+    assemble_svg,
+    compute_projection,
+)
+from src.explore.country_clues.anki.svg_creator.constants import (
     MOSTLY_COVERS_THRESHOLD,
     OVERLAY_GAP_POINT_SPACING,
-    PADDING,
-    PRECISION,
 )
-from geometry import (
+from src.explore.country_clues.anki.svg_creator.geometry import (
     bounds_overlap,
     build_valid_geoms,
     clip_features_to_national,
     clip_lines_to_national,
-    flatten_coords,
     geometry_bounds,
     geometry_total_area,
-    get_national_frame,
     group_fine_by_coarse,
     line_geometry_bounds,
     match_points_to_polygons,
     point_geometry_bounds,
     prune_small_edge_parts,
 )
-from grouping import assign_land_owners, build_land_group_geometries
-from overlay_fill import fill_overlay_gaps
-from shapely.ops import unary_union
-from svg_render import (
-    project_point,
+from src.explore.country_clues.anki.svg_creator.svg_render import (
     render_area_codes_group,
     render_fine_group,
     render_glaciers_group,
@@ -73,7 +72,7 @@ from svg_render import (
     render_province_group,
     render_roads_group,
 )
-from topo_io import (
+from src.explore.country_clues.anki.svg_creator.topo_io import (
     attach_level_names,
     classify_arcs_by_group,
     filter_points_by_group,
@@ -86,7 +85,6 @@ from topo_io import (
     load_group_csv,
     load_raw_arc_features,
 )
-from voronoi import build_area_code_geometries, project_geometry
 
 # ---------------------------------------------------------------------------
 # Data containers
@@ -105,23 +103,6 @@ class Admin:
     national_union: Any
     name_chains: list
     parent_names: list
-
-
-@dataclass
-class Projection:
-    """Lon/lat -> SVG pixel transform plus the resulting canvas width."""
-
-    lon0: float
-    lat0: float
-    cos_lat0: float
-    scale: float
-    off_x: float
-    off_y: float
-    width: float
-
-    @property
-    def args(self):
-        return (self.lon0, self.cos_lat0, self.scale, self.off_x, self.off_y)
 
 
 @dataclass
@@ -534,32 +515,6 @@ def load_overlays(args, admin, group_mode, group_rows) -> Overlays:
 # ---------------------------------------------------------------------------
 
 
-def compute_projection(fine_feats) -> Projection:
-    frame = get_national_frame(fine_feats)
-    lon0, lat0 = (frame[0] + frame[2]) / 2, (frame[1] + frame[3]) / 2
-    cos_lat0 = math.cos(math.radians(lat0))
-
-    xs, ys = zip(
-        *[
-            project_point(pt[0], pt[1], lon0, cos_lat0)
-            for feat in fine_feats
-            for pt in flatten_coords(feat["geometry"])
-        ],
-        strict=False,
-    )
-    raw_w, raw_h = max(xs) - min(xs), max(ys) - min(ys)
-    scale = (HEIGHT - 2 * PADDING) / raw_h if raw_h else 1
-    return Projection(
-        lon0=lon0,
-        lat0=lat0,
-        cos_lat0=cos_lat0,
-        scale=scale,
-        off_x=PADDING - min(xs) * scale,
-        off_y=PADDING - min(ys) * scale,
-        width=raw_w * scale + 2 * PADDING,
-    )
-
-
 def projection_only(args, levels, country_dir) -> Projection:
     """Compute just the projection, running the same load/prune/validate
     steps as load_admin() (so the national frame matches the SVG run) but
@@ -706,18 +661,6 @@ def build_layers(args, admin, group_mode, group_geoms, overlays, proj, country_d
         ),
         render_roads_group(overlays.roads, "Roads", *proj.args),
     ]
-
-
-def assemble_svg(layers, width, country: str, proj) -> str:
-    w, h = round(width, PRECISION), round(HEIGHT, PRECISION)
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        f'data-lon0="{proj.lon0!r}" data-cos-lat0="{proj.cos_lat0!r}" data-scale="{proj.scale!r}" '
-        f'data-off-x="{proj.off_x!r}" data-off-y="{proj.off_y!r}">'
-        f'<rect id="Background" width="{w}" height="{h}" fill="{COUNTRIES_COLORS[country]["water_color"]}"/>'
-        + "".join(layers)
-        + "</svg>"
-    )
 
 
 # ---------------------------------------------------------------------------

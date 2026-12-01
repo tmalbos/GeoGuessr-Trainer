@@ -6,6 +6,7 @@ import re
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from src.api.deps import get_ctx
 from src.explore.country_clues.anki.anki_connect import AnkiNotRunningError
@@ -83,7 +84,9 @@ async def _card(request: Request, cc: str, clue_id: str, invert: bool) -> dict:
         f"Category::{k_tag}",
     ]
     if reg:
-        return regional_card(cc, country, tags, clue)
+        return await run_in_threadpool(
+            regional_card, cc, country, tags, clue, get_ctx(request).local_geo
+        )
     return national_card(cc, country, what, tags, clue, invert)
 
 

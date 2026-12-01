@@ -2,8 +2,9 @@ import re
 import sys
 
 from shapely.ops import unary_union
-from topo_io import hierarchical_name_id
 from unidecode import unidecode
+
+from src.explore.country_clues.anki.svg_creator.topo_io import hierarchical_name_id
 
 
 def _norm(value):

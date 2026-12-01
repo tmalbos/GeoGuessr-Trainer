@@ -49,7 +49,7 @@ export function countConcepts(text) {
 const TAG_FREQ = {
   "Architecture": 10, "Phone Numbers": 5, "Postal Codes": 1, "Landscape": 10, "Vegetation": 10,
   "Infrastructure": 8, "Vehicle": 6, "License Plate": 9, "Flags": 3, "Roads": 10,
-  "Subdivision Names": 2, "City Names": 2, "Agriculture": 8, "Soil": 8, "Brand": 3,
+  "Subdivision Names": 2, "Cities": 2, "Agriculture": 8, "Soil": 8, "Brand": 3,
   "Language": 8, "Script": 9, "Road Sign": 9, "Electricity Pole": 10, "Bollard": 7,
   "National Parks": 2, "Biome": 10, "Religion": 9, "Animals": 1, "Google Car": 10,
   "Copyright": 10, "Camera Generation": 9, "Camera": 7, "Coverage": 7,

@@ -98,6 +98,30 @@ COUNTRIES_COLORS = {
     "Uruguay": {"water_color": "#84D7EB", "land_color": "#CDF4DF"},
     "Vietnam": {"water_color": "#7ED5E9", "land_color": "#B2EBCF"},
 }
+
+# ISO 3166-1 alpha-2 code -> the COUNTRIES_COLORS key / maps folder name
+COUNTRY_CODES = {
+    "AL": "Albania", "AD": "Andorra", "AG": "AntiguaBarbuda", "AR": "Argentina", "AU": "Australia",
+    "AT": "Austria", "BD": "Bangladesh", "BE": "Belgium", "BT": "Bhutan", "BO": "Bolivia",
+    "BW": "Botswana", "BR": "Brazil", "BG": "Bulgaria", "KH": "Cambodia", "CA": "Canada",
+    "CL": "Chile", "CO": "Colombia", "CR": "CostaRica", "HR": "Croatia", "CY": "Cyprus",
+    "CZ": "Czechia", "DK": "Denmark", "DO": "DominicanRepublic", "EC": "Ecuador", "EE": "Estonia",
+    "SZ": "Eswatini", "FO": "FaroeIslands", "FI": "Finland", "FR": "France", "GE": "Georgia",
+    "DE": "Germany", "GH": "Ghana", "GR": "Greece", "GT": "Guatemala", "HK": "HongKong",
+    "HU": "Hungary", "IS": "Iceland", "IN": "India", "ID": "Indonesia", "IE": "Ireland",
+    "IL": "Israel", "IT": "Italy", "JP": "Japan", "JO": "Jordan", "KZ": "Kazakhstan",
+    "KE": "Kenya", "KG": "Kyrgyzstan", "LV": "Latvia", "LT": "Lithuania", "LU": "Luxembourg",
+    "MK": "Macedonia", "MY": "Malaysia", "MX": "Mexico", "ME": "Montenegro", "NA": "Namibia",
+    "NL": "Netherlands", "NZ": "NewZealand", "NG": "Nigeria", "NO": "Norway", "OM": "Oman",
+    "PA": "Panama", "PE": "Peru", "PH": "Philippines", "PL": "Poland", "PT": "Portugal",
+    "PR": "PuertoRico", "QA": "Qatar", "RO": "Romania", "RU": "Russia", "SN": "Senegal",
+    "RS": "Serbia", "SG": "Singapore", "SI": "Slovenia", "ZA": "SouthAfrica", "KR": "SouthKorea",
+    "ES": "Spain", "LK": "SriLanka", "SE": "Sweden", "CH": "Switzerland", "TW": "Taiwan",
+    "TH": "Thailand", "TN": "Tunisia", "TR": "Turkey", "UG": "Uganda", "UA": "Ukraine",
+    "AE": "UnitedArabEmirates", "GB": "UnitedKingdom", "US": "UnitedStates", "UY": "Uruguay",
+    "VN": "Vietnam",
+}  # fmt: skip
+
 BORDER_COLOR = "#000000"
 GLACIER_COLOR = "#FFFFFF"
 ROAD_COLOR = "#ACB7CD"

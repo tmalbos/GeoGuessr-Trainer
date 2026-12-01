@@ -1,9 +1,13 @@
-from geometry import extract_polygons, to_multi_or_single_polygon
 from shapely.geometry import Point
 from shapely.ops import unary_union
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 from voronoi import union_geoms, voronoi_cells_in_boundary
+
+from src.explore.country_clues.anki.svg_creator.geometry import (
+    extract_polygons,
+    to_multi_or_single_polygon,
+)
 
 
 def _grid_points(polygon, spacing):

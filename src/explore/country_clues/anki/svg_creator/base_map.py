@@ -1,0 +1,157 @@
+"""base_map.py — Builds the base country SVG from the GeoParquet layers (LocalGeo).
+
+Used by the Anki regional cards: ensure_base_svg() returns data/maps/{CC}.svg and, when it doesn't exist
+yet, draws it with the same render functions country_to_svg uses (Land, Provinces and Country layers plus the
+lon0 / cos-lat0 / scale / off-x / off-y projection on the root <svg>) and saves it for the next time.
+Projection, compute_projection and assemble_svg live here and are shared with src/maps/country_to_svg.py.
+"""
+
+import math
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+
+import shapely
+from shapely.geometry import mapping
+
+from src.explore.country_clues.anki.svg_creator.constants import (
+    COUNTRIES_COLORS,
+    COUNTRY_CODES,
+    HEIGHT,
+    PADDING,
+    PRECISION,
+)
+from src.explore.country_clues.anki.svg_creator.geometry import (
+    clean_to_geojson_dict,
+    flatten_coords,
+    get_national_frame,
+)
+from src.explore.country_clues.anki.svg_creator.svg_render import (
+    line_geometry_to_path_d,
+    project_point,
+    render_fine_group,
+    render_national,
+    style_attrs,
+)
+
+_LOCK = threading.Lock()
+
+
+class BaseMapError(Exception):
+    """The base map can't be built (unknown country or no admin parquet for it)."""
+
+
+@dataclass
+class Projection:
+    """Lon/lat -> SVG pixel transform plus the resulting canvas width."""
+
+    lon0: float
+    lat0: float
+    cos_lat0: float
+    scale: float
+    off_x: float
+    off_y: float
+    width: float
+
+    @property
+    def args(self):
+        return (self.lon0, self.cos_lat0, self.scale, self.off_x, self.off_y)
+
+
+def compute_projection(fine_feats) -> Projection:
+    frame = get_national_frame(fine_feats)
+    lon0, lat0 = (frame[0] + frame[2]) / 2, (frame[1] + frame[3]) / 2
+    cos_lat0 = math.cos(math.radians(lat0))
+
+    xs, ys = zip(
+        *[
+            project_point(pt[0], pt[1], lon0, cos_lat0)
+            for feat in fine_feats
+            for pt in flatten_coords(feat["geometry"])
+        ],
+        strict=False,
+    )
+    raw_w, raw_h = max(xs) - min(xs), max(ys) - min(ys)
+    scale = (HEIGHT - 2 * PADDING) / raw_h if raw_h else 1
+    return Projection(
+        lon0=lon0,
+        lat0=lat0,
+        cos_lat0=cos_lat0,
+        scale=scale,
+        off_x=PADDING - min(xs) * scale,
+        off_y=PADDING - min(ys) * scale,
+        width=raw_w * scale + 2 * PADDING,
+    )
+
+
+def assemble_svg(layers, width, country: str, proj) -> str:
+    w, h = round(width, PRECISION), round(HEIGHT, PRECISION)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+        f'data-lon0="{proj.lon0!r}" data-cos-lat0="{proj.cos_lat0!r}" data-scale="{proj.scale!r}" '
+        f'data-off-x="{proj.off_x!r}" data-off-y="{proj.off_y!r}">'
+        f'<rect id="Background" width="{w}" height="{h}" fill="{COUNTRIES_COLORS[country]["water_color"]}"/>'
+        + "".join(layers)
+        + "</svg>"
+    )
+
+
+def build_base_svg(cc: str, local) -> str:
+    """The base SVG of a country, drawn from its admin parquet, outline and first-level borders."""
+    cc = cc.upper()
+    name = COUNTRY_CODES.get(cc)
+    if name is None:
+        msg = (
+            f"No base map for {cc}: the country is not in COUNTRY_CODES (svg_creator/constants.py)."
+        )
+        raise BaseMapError(msg)
+    layer = local._admin_layer(cc) if local is not None else None  # noqa: SLF001
+    if layer is None or layer.empty:
+        msg = f"No base map for {cc}: its admin parquet (data/geo/<resolution>/admin/{cc}.parquet) is missing."
+        raise BaseMapError(msg)
+
+    levels = sorted(
+        (c for c in layer.columns if c.startswith("admin") and c[5:].isdigit()),
+        key=lambda c: int(c[5:]),
+    )
+    feats, chains, geoms = [], [], []
+    for row in layer[[*levels, "geometry"]].itertuples(index=False):
+        *names, geom = row
+        if geom is None or geom.is_empty:
+            continue
+        feats.append({"geometry": clean_to_geojson_dict(geom)})
+        chains.append([n if isinstance(n, str) and n else None for n in names])
+        geoms.append(geom)
+    if not feats:
+        msg = f"No base map for {cc}: its admin parquet has no geometries."
+        raise BaseMapError(msg)
+
+    outline = local.outline(cc)
+    if outline is None or outline.is_empty:
+        outline = shapely.union_all(geoms)
+    borders = local.borders(cc)
+
+    proj = compute_projection(feats)
+    layers = [render_fine_group(name, feats, chains, "Land", *proj.args)]
+    if borders is not None and not borders.is_empty:
+        d = line_geometry_to_path_d(mapping(borders), *proj.args)
+        if d:
+            vector_style = ' style="vector-effect: non-scaling-stroke;"'
+            layers.append(
+                f'<g id="Provinces" {style_attrs("province")}><path id="{name}.Borders"{vector_style} d="{d}"/></g>'
+            )
+    layers.append(render_national(outline, name, *proj.args))
+    return assemble_svg(layers, proj.width, name, proj)
+
+
+def ensure_base_svg(cc: str, local, out_dir: Path) -> str:
+    """The base SVG text of a country: out_dir/{CC}.svg, built and saved there first if it doesn't exist."""
+    path = out_dir / f"{cc.upper()}.svg"
+    with _LOCK:
+        if not path.is_file():
+            svg = build_base_svg(cc, local)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(svg, encoding="utf-8")
+            tmp.replace(path)
+    return path.read_text(encoding="utf-8")
