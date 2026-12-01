@@ -14,7 +14,7 @@
 import { maxTileZoom, tileUrl } from "./mapProviders.js";
 
 export const TILE = 256;
-export const MAX_ZOOM = 21;
+export const MAX_ZOOM = 24;
 const MIN_ZOOM = 1;
 const ZOOM_MS = 450;
 const FLY_MS = 450;

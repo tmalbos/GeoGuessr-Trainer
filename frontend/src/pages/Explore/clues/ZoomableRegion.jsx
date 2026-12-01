@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import RegionPreview from "./RegionPreview.jsx";
 
-const MAX_K = 16;
+const MAX_K = 64;
 const WHEEL_SPEED = 0.002; // zoom per wheel pixel (one mouse notch is about 1.2x)
 const BLOCK_MS = 400; // the wheel only zooms a map once the page has been still for this long
 
@@ -19,13 +19,16 @@ if (typeof document !== "undefined") {
  *  scrolling down the list, a map passing under the cursor never grabs the wheel. At the minimum / maximum zoom
  *  the wheel goes back to scrolling the page.
  *  The zoom is a window of 1/k of the map centred on (fx, fy), both as fractions of the map.
- *  `initial` = the window it starts on (a clue's locked view); without it, the whole map. */
-export default function ZoomableRegion({ initial, ...props }) {
+ *  `initial` = the window it starts on (a clue's locked view); without it, the whole map.
+ *  `lock` = a locked view: its window is the furthest the map zooms out (zooming in further is free). */
+export default function ZoomableRegion({ initial, lock, ...props }) {
   const [zoom, setZoom] = useState(initial ?? { k: 1, fx: 0.5, fy: 0.5 });
   const pan = useRef({ drag: null, moved: false });
   const box = useRef(null);
   const zoomRef = useRef(zoom);
   zoomRef.current = zoom;
+  const lockRef = useRef(lock);
+  lockRef.current = lock;
 
   useEffect(() => {
     const el = box.current;
@@ -33,9 +36,16 @@ export default function ZoomableRegion({ initial, ...props }) {
     const onWheel = (e) => {
       if (e.ctrlKey || performance.now() - lastScroll < BLOCK_MS) return; // browser zoom, or the page is being scrolled
       const z = zoomRef.current;
+      const zh = z.kh ?? z.k;
+      const lk = lockRef.current?.k ?? 1;
+      const lkh = lockRef.current?.kh ?? lk;
+      const maxK = Math.max(MAX_K, lk, lkh);
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
-      const k = Math.min(MAX_K, Math.max(1, z.k * Math.exp(-dy * WHEEL_SPEED)));
-      if (k === z.k) return; // nothing left to zoom: the page scrolls
+      // Zoom factor, kept between "the lock window" (furthest out) and MAX_K (furthest in).
+      const f = Math.min(maxK / Math.max(z.k, zh), Math.max(lk / z.k, lkh / zh, Math.exp(-dy * WHEEL_SPEED)));
+      if (Math.abs(f - 1) < 1e-6) return; // nothing left to zoom: the page scrolls
+      const k = z.k * f;
+      const kh = zh * f;
       const svg = el.querySelector("svg.cl-svg");
       const m = svg?.getScreenCTM();
       if (!m) return;
@@ -44,14 +54,20 @@ export default function ZoomableRegion({ initial, ...props }) {
       const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
       const vb = svg.viewBox.baseVal;
       const W = vb.width * z.k;
-      const H = vb.height * z.k;
+      const H = vb.height * zh;
       const w = W / k;
-      const h = H / k;
+      const h = H / kh;
       const x = p.x - ((p.x - vb.x) / vb.width) * w;
       const y = p.y - ((p.y - vb.y) / vb.height) * h;
-      const lo = 0.5 / k;
-      const clamp = (v) => Math.min(1 - lo, Math.max(lo, v));
-      const next = k === 1 ? { k, fx: 0.5, fy: 0.5 } : { k, fx: clamp((x + w / 2) / W), fy: clamp((y + h / 2) / H) };
+      const lox = 0.5 / k;
+      const loy = 0.5 / kh;
+      const clamp = (v, lo) => Math.min(1 - lo, Math.max(lo, v));
+      const next = { k, fx: clamp((x + w / 2) / W, lox), fy: clamp((y + h / 2) / H, loy) };
+      if (Math.abs(kh - k) > 0.01) next.kh = kh;
+      if (k <= lk + 1e-6 && kh <= lkh + 1e-6) { // fully zoomed out: back on the lock window (or the whole map)
+        next.fx = lockRef.current?.fx ?? 0.5;
+        next.fy = lockRef.current?.fy ?? 0.5;
+      }
       flushSync(() => setZoom(next)); // drawn right away, so the next wheel event reads an up-to-date map
     };
     el.addEventListener("wheel", onWheel, { passive: false });

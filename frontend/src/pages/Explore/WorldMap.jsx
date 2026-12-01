@@ -5,7 +5,7 @@ import { COVERAGE_LABELS, coverageCached, loadCoverage } from "./coverage.js";
 import { loadWorld } from "./geo.js";
 import "./worldmap.css";
 
-const MAX_K = 120; // zoom relative to "whole world fits the tab"
+const MAX_K = 360; // zoom relative to "whole world fits the tab"
 // ── Click circles for tiny countries: tweak these three to taste (all in screen pixels) ──
 const DOT_PX = 3; // radius of the VISIBLE circle
 const DOT_HIT_PX = 6; // radius of the invisible click area around it (keep >= DOT_PX)

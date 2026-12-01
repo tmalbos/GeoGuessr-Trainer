@@ -18,7 +18,7 @@ import { makeProjection } from "./projections.js";
 import "./draw.css";
 
 const W = 1000;
-const MAX_ZOOM = 80;
+const MAX_ZOOM = 320;
 const DRAG_PX = 4;
 const MIN_H = 120; // smallest map height the handle can set (px)
 const DEFAULT_H = 336; // height the card gives a map when none is set (keep equal to the .cl-svg max-height in clues.css)

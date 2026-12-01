@@ -737,7 +737,7 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
   const panDown = (e) => {
     if (!pan) return;
     pan.current.moved = false;
-    if (e.button || zk <= 1) return;
+    if (e.button || (zk <= 1 && (zoom?.kh ?? 1) <= 1)) return;
     pan.current.drag = { x: e.clientX, y: e.clientY, vx, vy };
   };
   const panMove = (e) => {
@@ -749,7 +749,7 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
     pan.current.moved = true;
     const x = Math.min(Math.max(d.vx - dx / scale, 0), W - vw);
     const y = Math.min(Math.max(d.vy - dy / scale, 0), H - vh);
-    onZoom?.({ k: zk, fx: (x + vw / 2) / W, fy: (y + vh / 2) / H });
+    onZoom?.({ ...zoom, k: zk, fx: (x + vw / 2) / W, fy: (y + vh / 2) / H });
   };
   const panEnd = () => { if (pan) pan.current.drag = null; };
 

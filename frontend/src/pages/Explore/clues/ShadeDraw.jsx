@@ -11,7 +11,7 @@ import { makeProjection } from "./projections.js";
 import "./draw.css";
 
 const W = 1000;
-const MAX_ZOOM = 80;
+const MAX_ZOOM = 320;
 const DRAG_PX = 4;
 const SHADES = 4; // keep equal to MAX_SHADE + 1 in src/api/routers/clues.py
 const DEFAULT_COLOR = "#c8283a";

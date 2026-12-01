@@ -29,7 +29,7 @@ logger = logging.getLogger("uvicorn.error")
 DEFAULT = "flat"
 MAP_W = 1000  # width of the projected map; keep equal to W / PAD in frontend projections.js
 MAP_PAD = 6
-MAX_ZOOM = 80
+MAX_ZOOM = 320
 
 
 def clean(rules: dict) -> dict[str, str]:
