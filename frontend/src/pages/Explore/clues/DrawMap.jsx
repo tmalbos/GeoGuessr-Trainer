@@ -4,7 +4,7 @@ import { DEFAULT_DRAW_LEVEL_SHORTCUTS, sameShortcut } from "../../../lib/shortcu
 import { bboxOf, shapes } from "./geoDraw.js";
 import { discardStaged, loadImage, stagedUrl } from "./imageTools.js";
 import { markKnown, newGid, reuseGeometry, sendItems, wire } from "./drawItems.js";
-import { LabelLayer, layoutLabels, useImageDims } from "./RegionPreview.jsx";
+import { LabelLayer, layoutLabels, useImageDims, useSettled } from "./RegionPreview.jsx";
 import ClueImage from "./ClueImage.jsx";
 import PaintedLayer, { Units } from "./PaintedLayer.jsx";
 import { setDrawBusy } from "./drawBusy.js";
@@ -275,16 +275,21 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
   // The map is fitted inside its box (height cap), so the tighter side sets the screen px per map unit.
   const nameScale = svgBox[0] && proj ? Math.round(Math.min(svgBox[0] / view.w, svgBox[1] / ((view.w * proj.H) / W)) * 1000) / 1000 : 0;
   const imgVer = useImageDims(Object.values(images));
+  const viewKey = `${view.x}|${view.y}|${view.w}|${nameScale}`;
+  const settledKey = useSettled(viewKey, 160);
+  const lastLabels = useRef(null);
   const labels = useMemo(() => {
     if (!showNames || !proj || !(nameScale > 0)) return null;
+    if (viewKey !== settledKey && lastLabels.current) return lastLabels.current; // moving: keep the last layout until the view stops
     const imageOf = new Map();
     for (const it of items) if (it.op !== "erase" && images[it.slot] && !imageOf.has(nameOf(it.slot))) imageOf.set(nameOf(it.slot), images[it.slot]);
-    return layoutLabels({
+    lastLabels.current = layoutLabels({
       groups: shown.map((f) => [f.properties.name, f.geometry, imageOf.get(f.properties.name) ?? null]),
       project: proj.fwd, outline: base, view: { x: view.x, y: view.y, w: view.w, h: (view.w * proj.H) / W },
       scale: nameScale, sig: `${proj.H}|${proj.s}|${projection}`,
     });
-  }, [showNames, proj, shown, nameScale, items, images, custom, view, base, imgVer]); // eslint-disable-line react-hooks/exhaustive-deps
+    return lastLabels.current;
+  }, [showNames, proj, shown, nameScale, items, images, custom, viewKey, settledKey, base, imgVer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wheel zoom around the cursor (needs a non-passive listener to stop the page from scrolling).
   useEffect(() => {

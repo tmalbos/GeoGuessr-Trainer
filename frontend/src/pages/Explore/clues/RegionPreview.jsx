@@ -288,6 +288,20 @@ const THUMB_SIDES = [640, 480, 360, 280, 220, 170, 130, 100, 80, 64, 50, 42, 36]
 const CALL_MAX_SIDE = 100; // a miniature in free space stays this small, so it doesn't take the room other labels need
 const CELL_PX = 6; // resolution of the free-space search
 const MAX_TESTS = 300; // spots tried (nearest first) before giving up on a label
+const SHORT_LINE_PX = 70; // a label whose line is this short or shorter is taken as soon as it is found (biggest first)
+const SETTLE_MS = 200; // labels are laid out again only after the view has stayed still this long
+
+/** `key` after it has stopped changing for `ms`: while it changes, the old value is returned. */
+export function useSettled(key, ms) {
+  const [settled, setSettled] = useState(key);
+  useEffect(() => {
+    if (key === settled) return undefined;
+    const t = setTimeout(() => setSettled(key), ms);
+    return () => clearTimeout(t);
+  }, [key, settled, ms]);
+  return settled;
+}
+const viewKeyOf = (zoom, focus, scale) => `${zoom?.k}|${zoom?.kh}|${zoom?.fx}|${zoom?.fy}|${focus}|${scale}`;
 
 // Natural size of every miniature, read once (the area's `extra` is a data URI).
 const DIMS = new Map(); // uri -> [w, h], or null when it can't be read
@@ -461,7 +475,7 @@ function segGap(a, b, c, d) {
 }
 
 // Nearest free spot for a w × h label whose line from `at` crosses no other line or label, or null.
-function placeIn(grid, region, cell, o, at, lines, rects, gap) {
+function placeIn(grid, region, cell, o, at, lines, rects, gap, maxLen) {
   const cw = Math.ceil(o.w / cell) + 1;
   const ch = Math.ceil(o.h / cell) + 1;
   if (cw > grid.cols || ch > grid.rows) return null;
@@ -476,10 +490,11 @@ function placeIn(grid, region, cell, o, at, lines, rects, gap) {
   }
   cand.sort((p, q) => p[0] - q[0]);
   for (let k = 0; k < Math.min(cand.length, MAX_TESTS); k++) {
+    if (cand[k][0] > maxLen + Math.hypot(o.w, o.h) / 2) break; // sorted by distance: everything after is farther
     const [, cx, cy, c, r] = cand[k];
     const box = { x0: cx - o.w / 2, y0: cy - o.h / 2, x1: cx + o.w / 2, y1: cy + o.h / 2 };
     const end = entryPoint(at, [cx, cy], box);
-    if (!end || lines.some(([a, b]) => segGap(at, end, a, b) < gap)) continue;
+    if (!end || Math.hypot(end[0] - at[0], end[1] - at[1]) > maxLen || lines.some(([a, b]) => segGap(at, end, a, b) < gap)) continue;
     if (rects.some((q) => entryPoint(at, end, { x0: q.x0 - gap, y0: q.y0 - gap, x1: q.x1 + gap, y1: q.y1 + gap }))) continue;
     return { cx, cy, end, box, c, r, cw, ch };
   }
@@ -538,11 +553,20 @@ export function layoutLabels({ groups, project, outline, view, scale, sig }) {
       const region = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
       const grid = freeGrid(groups.map(([, geom]) => outlineIndex(geom, project, sig)), region, cell);
       const lines = [];
+      const maxLen = Math.max(120 * u, 0.3 * Math.min(view.w, view.h)); // longer lines make a mess: the label is left out
       for (const w of wanted) {
         const options = w.dim ? THUMB_SIDES.filter((s) => s <= CALL_MAX_SIDE).map((s) => { const [bw, bh] = fitBox(w.dim, s * u); return { w: bw, h: bh }; }) : nameOptions(w.name, NAME_PX * u);
+        // The biggest option whose line is short wins; otherwise the one with the shortest line. Very long lines are never drawn.
+        let best = null;
         for (const o of options) {
-          const hit = placeIn(grid, region, cell, o, w.at, lines, rects, 4 * u);
+          const hit = placeIn(grid, region, cell, o, w.at, lines, rects, 4 * u, maxLen);
           if (!hit) continue;
+          const len = Math.hypot(hit.end[0] - w.at[0], hit.end[1] - w.at[1]);
+          if (!best || len < best.len) best = { o, hit, len };
+          if (len <= SHORT_LINE_PX * u) break;
+        }
+        if (best) {
+          const { o, hit } = best;
           for (let r = Math.max(0, hit.r - 1); r < Math.min(grid.rows, hit.r + hit.ch + 1); r++) {
             for (let c = Math.max(0, hit.c - 1); c < Math.min(grid.cols, hit.c + hit.cw + 1); c++) grid.occ[r * grid.cols + c] = 1;
           }
@@ -553,7 +577,6 @@ export function layoutLabels({ groups, project, outline, view, scale, sig }) {
             name: w.name, image: w.image, at: w.at, end: hit.end,
             spot: w.dim ? { x: hit.cx, y: hit.cy, w: o.w, h: o.h } : { x: hit.cx, y: hit.cy, size: o.size, lines: o.lines },
           });
-          break;
         }
       }
     }
@@ -628,6 +651,8 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
   const [scale, setScale] = useState(0); // screen px per map unit: names are sized and fitted in real px
   const [hoveredArea, setHoveredArea] = useState(null);
   useImageDims(layers.flatMap((g) => g.extras ?? []));
+  const settled = useSettled(viewKeyOf(zoom, focus, scale), SETTLE_MS);
+  const [held] = useState(() => ({ lay: null })); // the last layout, kept while the view moves
   useEffect(() => {
     let off = false;
     loadStainColor().then((c) => !off && setStainColor(c));
@@ -692,9 +717,13 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
   const vx = Math.min(Math.max((zv?.fx ?? 0.5) * W - vw / 2, 0), W - vw);
   const vy = Math.min(Math.max((zv?.fy ?? 0.5) * H - vh / 2, 0), H - vh);
   // Names / miniatures of the areas: on the area when they fit, otherwise in free space inside the country's bounding box.
-  const lay = showNames && scale > 0 && areaLayers.length
+  let lay = held.lay;
+  if (viewKeyOf(zoom, focus, scale) === settled) { // while the view moves the last layout stays (it moves with the map)
+    lay = showNames && scale > 0 && areaLayers.length
     ? layoutLabels({ groups: areaLayers.flatMap(groupsOf), project, outline, view: { x: vx, y: vy, w: vw, h: vh }, scale, sig: `${bb.join()}|${W}|${H}|${align}|${projection}` })
     : null;
+    held.lay = lay;
+  }
   const fire = (a) => { if (!pan?.current.moved) onArea?.(a); };
   const panDown = (e) => {
     if (!pan) return;
