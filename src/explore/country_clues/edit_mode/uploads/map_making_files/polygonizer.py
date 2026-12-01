@@ -1,229 +1,29 @@
-"""technical.py — Technical tools. First one: polygonize tagged points from a mapmaking.app export.
+"""polygonizer.py — Turns tagged points into GeoJSON shapes (and the image-export variant of them).
 
-Flow:  POST /technical/mapmaking   -> raw JSON file in the body; parsed and kept in memory, returns tags + points
-       POST /technical/mapmaking/country/{code} -> same, but only the locations inside that country are kept
-                                      (used by the clue editor)
-       POST /technical/polygonize  -> {token, tags, link_km, pad_km, curve} -> one GeoJSON feature per selected tag
-       POST /technical/polygonize/base -> {.., code?} -> countries spanned, or that country + the shapes cut to it (image export)
-                                      With `code` it also returns `spread_km` (see _spread_km), used by the clue editor
-                                      to rate the frequency of a mapmaking region.
-Datasets live in memory only (last few uploads); a server restart means loading the file again (410).
-Distances are approximated in degrees (1 deg ~ 111 km), fine for a first pass but loose near the poles.
+`_run` builds one feature per selected tag from the points of a parsed dataset: small steps are thinned,
+points are buffered and joined, holes are filled, outlines are smoothed, and the result is cut to the
+locally known countries. `_base` adds the country outline, its borders and the `spread_km` of the shape.
+
+Everything here is CPU-bound; the heavy calls run inside `_COMPUTE` (see `.parser`).
 """
 
-import colorsys
 import json
 import math
-import threading
-from collections import OrderedDict
-from pathlib import Path
-from uuid import uuid4
 
 import numpy as np
 import shapely
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
-from starlette.concurrency import run_in_threadpool
 
 try:  # point density for the "rarer areas" shades; without scipy the shades are skipped
     from scipy.spatial import cKDTree
 except ImportError:  # pragma: no cover
     cKDTree = None
 
-from src.api.deps import get_ctx
-
-router = APIRouter()
+from .parser import _COMPUTE, _country_geom
 
 KM_PER_DEG = 111.32
-MAX_DATASETS = 3
 MAX_CACHE = 300
-COUNTRY_SLACK_DEG = (
-    0.01  # ~1 km: a location on the coast still counts as inside the (simplified) outline
-)
-
-_DATASETS: OrderedDict[str, dict] = OrderedDict()
-_LOCK = threading.Lock()
-_COMPUTE = threading.Lock()  # one polygon computation at a time (they are CPU-bound)
-_VALID: dict[
-    int, tuple
-] = {}  # id(geometry) -> (geometry, repaired copy); only touched inside _COMPUTE
-_WIDE: dict[
-    str, object
-] = {}  # country code -> outline widened by COUNTRY_SLACK_DEG (for "is this point inside")
-
-
-# ── parsing ────────────────────────────────────────────────────────────────
-
-
-class _NotMapmaking(HTTPException):
-    """The file is valid input for something else (e.g. a GeoJSON), just not a mapmaking.app export."""
-
-    def __init__(self, msg: str) -> None:
-        super().__init__(422, msg)
-
-
-def _hex(rgb) -> str:
-    return "#{:02x}{:02x}{:02x}".format(*(max(0, min(255, int(v))) for v in rgb[:3]))
-
-
-def _fallback_color(i: int) -> str:
-    r, g, b = colorsys.hsv_to_rgb((i * 0.618034) % 1, 0.65, 0.95)
-    return _hex((r * 255, g * 255, b * 255))
-
-
-def _parse(raw: bytes, inside=None) -> dict:
-    """`inside(lats, lngs) -> bool array` (optional): locations it rejects are dropped, and so are the
-    tags that end up with no location left.
-    """
-    try:
-        data = json.loads(raw)
-    except ValueError as e:
-        msg = "That file isn't valid JSON"
-        raise _NotMapmaking(msg) from e
-    coords = data.get("customCoordinates") if isinstance(data, dict) else None
-    if not isinstance(coords, list):
-        msg = "Not a mapmaking.app export: customCoordinates is missing"
-        raise _NotMapmaking(msg)
-    meta = ((data.get("extra") or {}).get("tags")) or {}
-
-    items: list[tuple] = []
-    for c in coords:
-        if not isinstance(c, dict):
-            continue
-        lat, lng = c.get("lat"), c.get("lng")
-        if not isinstance(lat, int | float) or not isinstance(lng, int | float):
-            continue
-        tags = [t for t in (c.get("extra") or {}).get("tags") or [] if isinstance(t, str)]
-        if tags:
-            items.append((lat, lng, tags))
-
-    outside = 0
-    if inside is not None and items:
-        keep = np.asarray(
-            inside(
-                np.array([i[0] for i in items], dtype=float),
-                np.array([i[1] for i in items], dtype=float),
-            ),
-            dtype=bool,
-        )
-        outside = int(len(items) - keep.sum())
-        items = [it for it, k in zip(items, keep, strict=True) if k]
-    if not items:
-        raise HTTPException(
-            422,
-            "None of the tagged locations are inside this country"
-            if inside is not None
-            else "No tagged locations found in this file",
-        )
-
-    index: dict[str, int] = {}
-    points: list[list] = []
-    for lat, lng, tags in items:
-        ids = [index.setdefault(t, len(index)) for t in tags]
-        points.append([round(lat, 5), round(lng, 5), ids])
-
-    names = list(index)
-    xy_lists: list[list] = [[] for _ in names]
-    for lat, lng, ids in points:
-        for i in ids:
-            xy_lists[i].append((lng, lat))
-    xy = {n: np.unique(np.array(xy_lists[i], dtype=float), axis=0) for i, n in enumerate(names)}
-
-    tags = []
-    for i, n in enumerate(names):
-        col = (meta.get(n) or {}).get("color")
-        tags.append(
-            {
-                "name": n,
-                "count": len(xy_lists[i]),
-                "color": _hex(col)
-                if isinstance(col, list) and len(col) >= 3
-                else _fallback_color(i),
-            }
-        )
-    order = sorted(range(len(tags)), key=lambda i: -tags[i]["count"])
-    remap = {old: new for new, old in enumerate(order)}
-    tags = [tags[i] for i in order]
-    points = [[la, ln, [remap[i] for i in ids]] for la, ln, ids in points]
-    return {
-        "name": str(data.get("name") or "Map"),
-        "total": len(coords),
-        "outside": outside,
-        "tags": tags,
-        "points": points,
-        "xy": xy,
-        "cache": {},
-        "gen": 0,
-    }
-
-
-@router.post("/technical/mapmaking")
-async def load_mapmaking(request: Request):
-    """Raw file bytes in the body (same style as the clue uploads)."""
-    raw = await request.body()
-    if not raw:
-        raise HTTPException(422, "Empty file")
-    ds = await run_in_threadpool(_parse, raw)
-    token = uuid4().hex
-    with _LOCK:
-        _DATASETS[token] = ds
-        while len(_DATASETS) > MAX_DATASETS:
-            _DATASETS.popitem(last=False)
-    return {k: ds[k] for k in ("name", "total", "tags", "points")} | {"token": token}
-
-
-def _parse_in_country(raw: bytes, local, code: str) -> dict:
-    def inside(lat, lng):  # only runs once the file is known to be a mapmaking export
-        if local is None:
-            raise HTTPException(503, "Geo layers are not loaded yet. Check the Settings page.")
-        geom = _country_geom(local, code)
-        if geom is None:
-            raise HTTPException(422, f"No local outline for {code}")
-        wide = _WIDE.get(code)
-        if wide is None:
-            wide = _WIDE[code] = shapely.buffer(shapely.simplify(geom, 0.002), COUNTRY_SLACK_DEG)
-        return shapely.contains_xy(wide, lng, lat)
-
-    with _COMPUTE:  # _country_geom / _valid are only touched inside the lock
-        return _parse(raw, inside)
-
-
-@router.post("/technical/mapmaking/country/{code}")
-async def load_mapmaking_for_country(code: str, request: Request, path: str | None = None):
-    """Like /technical/mapmaking, but only the locations inside country `code` are kept, and only the tags that
-    still have locations are listed. `total` = locations in the file, `outside` = the ones that were dropped.
-    Raw bytes in the body, or `?path=` for a file on this machine. A file that is not a mapmaking export
-    answers {"mapmaking": false} so the caller can treat it as a normal geometry file.
-    """
-    if len(code) != 2 or not code.isalpha():
-        raise HTTPException(422, "Invalid country code")
-    if path is not None:
-        p = Path(path.strip().strip('"'))
-        if not p.is_file():
-            raise HTTPException(404, f"No file at {p}")
-        raw = await run_in_threadpool(p.read_bytes)
-    else:
-        raw = await request.body()
-    if not raw:
-        raise HTTPException(422, "Empty file")
-    try:
-        ds = await run_in_threadpool(
-            _parse_in_country, raw, get_ctx(request).local_geo, code.upper()
-        )
-    except _NotMapmaking:
-        return {"mapmaking": False}
-    token = uuid4().hex
-    with _LOCK:
-        _DATASETS[token] = ds
-        while len(_DATASETS) > MAX_DATASETS:
-            _DATASETS.popitem(last=False)
-    return {k: ds[k] for k in ("name", "total", "outside", "tags")} | {
-        "token": token,
-        "mapmaking": True,
-    }
-
-
-# ── polygonizing ───────────────────────────────────────────────────────────
 
 QUAD = 16  # segments per quarter circle: low values make the outlines look blocky
 CLIP_MARGIN = 0.5  # degrees of land kept around the shape when clipping
@@ -231,6 +31,10 @@ HIT_SHARE = (
     0.05  # a country counts for an image export when it holds at least this share of the shape
 )
 SPREAD_SAMPLE = 400  # a cluster with more points than this is measured on an evenly spaced subset
+
+_VALID: dict[
+    int, tuple
+] = {}  # id(geometry) -> (geometry, repaired copy); only touched inside _COMPUTE
 
 
 class PolyBody(BaseModel):
@@ -466,33 +270,11 @@ def _run(ds: dict, p: PolyBody, local, gen: int | None) -> tuple[list[dict], lis
     return feats, warns
 
 
-@router.post("/technical/polygonize")
-async def polygonize(body: PolyBody, request: Request):
-    ds = _DATASETS.get(body.token)
-    if ds is None:
-        raise HTTPException(410, "That upload expired. Add the file again.")
-    missing = [t for t in body.tags if t not in ds["xy"]]
-    if missing:
-        raise HTTPException(422, f"Unknown tags: {', '.join(missing[:3])}")
-    local = get_ctx(request).local_geo
-    warning = "" if local is not None else "Geo layers aren't loaded yet, so nothing was clipped."
-    ds["gen"] += 1
-    feats, unclipped = await run_in_threadpool(_run, ds, body, local, ds["gen"])
-    if unclipped:
-        warning = f"No local country outline covers: {', '.join(unclipped[:3])}. Not clipped."
-    return {"geojson": {"type": "FeatureCollection", "features": feats}, "warning": warning}
-
-
 # ── image export: the shapes on top of their country ───────────────────────
 
 
 class BaseBody(PolyBody):
     code: str | None = None  # None = just say which countries the shapes touch
-
-
-def _country_geom(local, code: str):
-    """The country outline at the chosen resolution (ready-made by scripts/convert_geo.py), or None."""
-    return local.outline(code)
 
 
 def _borders(local, code: str):
@@ -586,18 +368,3 @@ def _base(ds: dict, body: BaseBody, local) -> dict:
             "features": {"type": "FeatureCollection", "features": out},
             "spread_km": _spread_km(clusters, xy),
         }
-
-
-@router.post("/technical/polygonize/base")
-async def polygonize_base(body: BaseBody, request: Request):
-    """Without `code`: the countries the shapes span. With `code`: that country's outline plus the shapes cut to it."""
-    ds = _DATASETS.get(body.token)
-    if ds is None:
-        raise HTTPException(410, "That upload expired. Add the file again.")
-    missing = [t for t in body.tags if t not in ds["xy"]]
-    if missing:
-        raise HTTPException(422, f"Unknown tags: {', '.join(missing[:3])}")
-    local = get_ctx(request).local_geo
-    if local is None:
-        raise HTTPException(503, "Geo layers are not loaded yet. Check the Settings page.")
-    return await run_in_threadpool(_base, ds, body, local)
