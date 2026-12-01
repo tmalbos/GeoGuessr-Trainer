@@ -542,12 +542,10 @@ export function layoutLabels({ groups, project, outline, view, scale, sig }) {
   }
   const calls = [];
   if (wanted.length && outline) {
-    const ix = outlineIndex(outline, project, sig);
-    const bx = ix.box;
-    const x0 = bx ? Math.max(view.x, bx.x0) : view.x;
-    const y0 = bx ? Math.max(view.y, bx.y0) : view.y;
-    const x1 = bx ? Math.min(view.x + view.w, bx.x1) : view.x + view.w;
-    const y1 = bx ? Math.min(view.y + view.h, bx.y1) : view.y + view.h;
+    const x0 = view.x;
+    const y0 = view.y;
+    const x1 = view.x + view.w;
+    const y1 = view.y + view.h;
     if (x1 > x0 && y1 > y0) {
       const cell = CELL_PX * u;
       const region = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
@@ -582,6 +580,13 @@ export function layoutLabels({ groups, project, outline, view, scale, sig }) {
     }
   }
   return { on, calls };
+}
+
+export function visibleView(v, [bw, bh], scale, right) {
+  if (!(scale > 0) || !bw || !bh) return v;
+  const w = Math.max(v.w, bw / scale);
+  const h = Math.max(v.h, bh / scale);
+  return { x: v.x - (right ? w - v.w : (w - v.w) / 2), y: v.y - (h - v.h) / 2, w, h };
 }
 
 /** Reads the size of the miniatures among `uris` (data URIs; anything else is ignored). Re-renders when one is known. */
@@ -649,6 +654,7 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
   const [stainColor, setStainColor] = useState(null);
   const [svgEl, setSvgEl] = useState(null);
   const [scale, setScale] = useState(0); // screen px per map unit: names are sized and fitted in real px
+  const [box, setBox] = useState([0, 0]);
   const [hoveredArea, setHoveredArea] = useState(null);
   useImageDims(layers.flatMap((g) => g.extras ?? []));
   const settled = useSettled(viewKeyOf(zoom, focus, scale), SETTLE_MS);
@@ -663,7 +669,10 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
     const read = () => {
       const r = svgEl.getBoundingClientRect();
       const vb = svgEl.viewBox.baseVal;
-      if (r.width && vb.width) setScale(Math.round(Math.min(r.width / vb.width, r.height / vb.height) * 1000) / 1000);
+      if (r.width && vb.width) {
+        setScale(Math.round(Math.min(r.width / vb.width, r.height / vb.height) * 1000) / 1000);
+        setBox((b) => (b[0] === r.width && b[1] === r.height ? b : [r.width, r.height]));
+      }
     };
     read();
     const ro = new ResizeObserver(read);
@@ -720,7 +729,7 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
   let lay = held.lay;
   if (viewKeyOf(zoom, focus, scale) === settled) { // while the view moves the last layout stays (it moves with the map)
     lay = showNames && scale > 0 && areaLayers.length
-    ? layoutLabels({ groups: areaLayers.flatMap(groupsOf), project, outline, view: { x: vx, y: vy, w: vw, h: vh }, scale, sig: `${bb.join()}|${W}|${H}|${align}|${projection}` })
+    ? layoutLabels({ groups: areaLayers.flatMap(groupsOf), project, outline, view: visibleView({ x: vx, y: vy, w: vw, h: vh }, box, scale, align === "right"), scale, sig: `${bb.join()}|${W}|${H}|${align}|${projection}` })
     : null;
     held.lay = lay;
   }

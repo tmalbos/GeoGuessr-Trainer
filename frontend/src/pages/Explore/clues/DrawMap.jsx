@@ -4,7 +4,7 @@ import { DEFAULT_DRAW_LEVEL_SHORTCUTS, sameShortcut } from "../../../lib/shortcu
 import { bboxOf, shapes } from "./geoDraw.js";
 import { discardStaged, loadImage, stagedUrl } from "./imageTools.js";
 import { markKnown, newGid, reuseGeometry, sendItems, wire } from "./drawItems.js";
-import { LabelLayer, layoutLabels, useImageDims, useSettled } from "./RegionPreview.jsx";
+import { LabelLayer, layoutLabels, useImageDims, useSettled, visibleView } from "./RegionPreview.jsx";
 import ClueImage from "./ClueImage.jsx";
 import PaintedLayer, { Units } from "./PaintedLayer.jsx";
 import { setDrawBusy } from "./drawBusy.js";
@@ -314,11 +314,11 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
     for (const it of items) if (it.op !== "erase" && images[it.slot] && !imageOf.has(nameOf(it.slot))) imageOf.set(nameOf(it.slot), images[it.slot]);
     lastLabels.current = layoutLabels({
       groups: shown.map((f) => [f.properties.name, f.geometry, imageOf.get(f.properties.name) ?? null]),
-      project: proj.fwd, outline: base, view: { x: view.x, y: view.y, w: view.w, h: (view.w * proj.H) / W },
+      project: proj.fwd, outline: base, view: visibleView({ x: view.x, y: view.y, w: view.w, h: (view.w * proj.H) / W }, svgBox, nameScale, false),
       scale: nameScale, sig: `${proj.H}|${proj.s}|${projection}`,
     });
     return lastLabels.current;
-  }, [showNames, proj, shown, nameScale, items, images, custom, viewKey, settledKey, base, imgVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [showNames, proj, shown, nameScale, svgBox, items, images, custom, viewKey, settledKey, base, imgVer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Wheel zoom around the cursor (needs a non-passive listener to stop the page from scrolling).
   useEffect(() => {
