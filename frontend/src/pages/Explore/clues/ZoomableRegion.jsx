@@ -25,9 +25,10 @@ export default function ZoomableRegion({ initial, lock, ...props }) {
   const [zoom, setZoom] = useState(initial ?? { k: 1, fx: 0.5, fy: 0.5 });
   const pan = useRef({ drag: null, moved: false });
   const box = useRef(null);
+  const lastZoom = useRef(0); // when this map last zoomed
   const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
   const lockRef = useRef(lock);
+  zoomRef.current = zoom;
   lockRef.current = lock;
 
   useEffect(() => {
@@ -43,7 +44,12 @@ export default function ZoomableRegion({ initial, lock, ...props }) {
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
       // Zoom factor, kept between "the lock window" (furthest out) and MAX_K (furthest in).
       const f = Math.min(maxK / Math.max(z.k, zh), Math.max(lk / z.k, lkh / zh, Math.exp(-dy * WHEEL_SPEED)));
-      if (Math.abs(f - 1) < 1e-6) return; // nothing left to zoom: the page scrolls
+      if (Math.abs(f - 1) < 1e-6) {
+        // At the min / max zoom: if this map was zooming moments ago, the user can't know where the limit is, so swallow
+        // the wheel (no-op). Only once the map has been still for BLOCK_MS does the page scroll again.
+        if (performance.now() - lastZoom.current < BLOCK_MS) e.preventDefault();
+        return;
+      }
       const k = z.k * f;
       const kh = zh * f;
       const svg = el.querySelector("svg.cl-svg");
@@ -68,6 +74,7 @@ export default function ZoomableRegion({ initial, lock, ...props }) {
         next.fx = lockRef.current?.fx ?? 0.5;
         next.fy = lockRef.current?.fy ?? 0.5;
       }
+      lastZoom.current = performance.now();
       flushSync(() => setZoom(next)); // drawn right away, so the next wheel event reads an up-to-date map
     };
     el.addEventListener("wheel", onWheel, { passive: false });
