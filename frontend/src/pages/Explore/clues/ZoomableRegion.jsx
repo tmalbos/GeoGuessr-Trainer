@@ -25,7 +25,7 @@ export default function ZoomableRegion({ initial, lock, ...props }) {
   const [zoom, setZoom] = useState(initial ?? { k: 1, fx: 0.5, fy: 0.5 });
   const pan = useRef({ drag: null, moved: false });
   const box = useRef(null);
-  const lastZoom = useRef(0); // when this map last zoomed
+  const lastZoom = useRef(0); // when this map last zoomed, or tried to (a swallowed wheel turn at the limit counts)
   const zoomRef = useRef(zoom);
   const lockRef = useRef(lock);
   zoomRef.current = zoom;
@@ -45,9 +45,10 @@ export default function ZoomableRegion({ initial, lock, ...props }) {
       // Zoom factor, kept between "the lock window" (furthest out) and MAX_K (furthest in).
       const f = Math.min(maxK / Math.max(z.k, zh), Math.max(lk / z.k, lkh / zh, Math.exp(-dy * WHEEL_SPEED)));
       if (Math.abs(f - 1) < 1e-6) {
-        // At the min / max zoom: if this map was zooming moments ago, the user can't know where the limit is, so swallow
-        // the wheel (no-op). Only once the map has been still for BLOCK_MS does the page scroll again.
-        if (performance.now() - lastZoom.current < BLOCK_MS) e.preventDefault();
+        // At the min / max zoom: if the user was zooming this map moments ago, they can't know where the limit is, so swallow
+        // the wheel (no-op) and restart the timer. Only after BLOCK_MS without any wheel turn on the map does the page scroll again.
+        const now = performance.now();
+        if (now - lastZoom.current < BLOCK_MS) { e.preventDefault(); lastZoom.current = now; }
         return;
       }
       const k = z.k * f;
