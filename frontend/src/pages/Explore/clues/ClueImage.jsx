@@ -334,7 +334,7 @@ const ClueImage = forwardRef(function ClueImage({ current, blur, onBlur, maxH, o
     {has ? <div className={`clue-media ed-media ${over ? "over" : ""} ${limited ? "limited" : ""} ${mode === "crop" ? "cropping" : ""}`}
         style={limited ? { "--mh": `${maxH}px` } : undefined} {...dropProps}>
       {custom ? preview : <div className="clue-photo" style={photoFit(ovH)}>
-        <img ref={img} src={displayUrl} alt="Clue" draggable={false} className={blur && mode === "view" ? "clue-blur" : undefined} />
+        <img ref={img} src={displayUrl} alt="Clue" draggable={false} className={blur && mode === "view" ? "clue-blur" : undefined} style={reserve ? { aspectRatio: `auto ${reserve[0]} / ${reserve[1]}` } : undefined} />
         {regionSlot && mode === "view" && <div className="clue-ov live" ref={setOv} />}
       </div>}
       {badges}

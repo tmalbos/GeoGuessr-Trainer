@@ -147,7 +147,8 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
 
   const mainKind = media.kind ?? (img.has ? "image" : null); // what the media slot is showing now
   const isImage = mainKind === "image";
-  const showArea = scope === "reg" && isImage; // a photo needs a region; an SVG/CSV/geometry is its own
+  const importRegion = !clue && prefill?.scope === "reg" && !!prefill?.mediaText; // import: the region slot is there from the start, not after the photo loads
+  const showArea = scope === "reg" && (isImage || importRegion); // a photo needs a region; an SVG/CSV/geometry is its own
   const drawing = scope === "reg" && tab === "draw";
   const phoneOverlays = drawing && !isImage && general === "Phone Numbers"; // each category can list overlays (phone number map clues)
   // Import: the size the incoming picture will have, so its box has the final height before it has downloaded.
@@ -479,7 +480,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
             Color by prefix</label>}
           {/* A photo can't say which region it is: the region is mandatory in that case. It is drawn on the photo above. */}
           {showArea && <AreaPicker cc={cc} value={area.upload} current={areaCurrent} onChange={takeArea} stage={stageInput}
-            initialPicture={prefill?.areaFile} overlayEl={ovEl} clue={clue} loading={!!prefill?.pending} reserve={prefill?.aspect} view={view} onView={setView} projection={projection} />}
+            initialPicture={prefill?.areaFile} overlayEl={ovEl} clue={clue} loading={!!prefill?.pending} reserve={prefill?.aspect ?? (importRegion ? [16, 9] : undefined)} view={view} onView={setView} projection={projection} />}
           <div className="ed-rels">
             {relations.map((r) => {
               const o = snippetOf(r);

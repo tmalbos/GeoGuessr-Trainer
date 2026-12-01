@@ -338,7 +338,7 @@ export default function AreaPicker({ cc, value, current, onChange, stage, initia
     </div>}
     {pic && <div className="ar-stain">
       <div className="ar-shot" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-        <img src={pic.url} alt="The picture the areas are read from" draggable={false} />
+        <img src={pic.url} alt="The picture the areas are read from" draggable={false} style={reserve ? { aspectRatio: `auto ${reserve[0]} / ${reserve[1]}` } : undefined} />
         {rect(draft ?? crop) && <div className="ar-box" style={rect(draft ?? crop)} />}
       </div>
       <div className="ar-row">
