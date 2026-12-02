@@ -12,6 +12,7 @@ from fastapi import APIRouter
 from fastapi.responses import FileResponse, Response
 
 from src.explore.country_clues.clues import (
+    CATEGORY_IMG_RE,
     CLUES_DIR,
     _asset,
     _cc,
@@ -90,10 +91,12 @@ def list_clues(cc: str):
 
 
 @router.get("/clues/{cc}/files/{name}")
-def clue_file(cc: str, name: str):
+def clue_file(cc: str, name: str, v: str | None = None):
     # "no-cache" = the browser may keep it but must revalidate, so a file overwritten in place
     # (same name, new content) shows up right away.
     p = _asset(cc, name)
+    if v and CATEGORY_IMG_RE.fullmatch(name):
+        return FileResponse(p, headers={"Cache-Control": "public, max-age=31536000, immutable"})
     # The overlay is baked in the default colour; paint it with the colour picked in Settings on the way out,
     # so a change shows up the next time any regional clue is viewed (the file itself is not rewritten).
     if name.endswith(".overlay.svg"):

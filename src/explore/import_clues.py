@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from src.api.deps import get_ctx
 from src.explore.country_clues import decks as deck_store
+from src.explore.country_clues.category_images import image_paths, rehome_images
 from src.explore.country_clues.clue_relations import _set_rels, _sync_relations
 from src.explore.country_clues.clues import (
     _LOCK,
@@ -59,6 +60,13 @@ def _rels(raw) -> list[dict]:
         ):
             out.append({"type": r["type"], "cc": cc, "id": cid})
     return out
+
+
+def _pack_file(z: zipfile.ZipFile, cc: str, name: str) -> bytes | None:
+    try:
+        return z.read(f"{cc}/files/{name}")
+    except KeyError:
+        return None
 
 
 def _build(c: dict, cc: str, z: zipfile.ZipFile, folder: Path) -> tuple[dict, list[Path]] | None:
@@ -110,6 +118,9 @@ def _build(c: dict, cc: str, z: zipfile.ZipFile, folder: Path) -> tuple[dict, li
         out.write_bytes(data)
         mine.append(out)
         entry[kind] = out.name
+        if kind == "polygons":
+            images = rehome_images(out, folder, out.stem, lambda n: _pack_file(z, cc, n))
+            mine += [folder / n for n in images]
     if not _valid(entry):
         for p in mine:
             p.unlink(missing_ok=True)
@@ -189,6 +200,8 @@ def _import(raw: bytes, request: Request) -> dict:
                                 if old.get(k) and ASSET_RE.fullmatch(old[k])
                             ]
                             stale += [folder / n for n in (old.get("levels") or {}).values()]
+                            if old.get("polygons"):
+                                stale += image_paths(folder, Path(old["polygons"]).stem)
                         touched.append((cc, entry, before))
 
                 # Relations may only point at clues that exist now, then the other ends are brought in line.

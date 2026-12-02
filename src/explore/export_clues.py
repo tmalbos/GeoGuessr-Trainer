@@ -13,6 +13,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from src.explore.country_clues import decks as deck_store
+from src.explore.country_clues.category_images import image_files
 from src.explore.country_clues.clue_relations import _set_rels
 from src.explore.country_clues.clues import (
     ASSET_RE,
@@ -87,6 +88,9 @@ def pack_export(body: ExportBody):
                     continue
                 for name, path in files.items():
                     z.write(path, f"{cc}/files/{name}")
+                if entry.get("polygons"):
+                    for name in image_files(CLUES_DIR / cc / entry["polygons"]):
+                        z.write(CLUES_DIR / cc / name, f"{cc}/files/{name}")
                 used.add(deck_store.clean(c.get("deck")))
                 out.append(entry)
             if out:

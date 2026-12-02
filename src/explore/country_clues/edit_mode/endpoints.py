@@ -23,11 +23,13 @@ from starlette.concurrency import run_in_threadpool
 
 from src.api.deps import get_ctx
 from src.explore.country_clues import decks as deck_store
+from src.explore.country_clues.category_images import clear_images, image_files, rehome_images
 from src.explore.country_clues.clue_relations import _relations_of, _sync_relations
 from src.explore.country_clues.clues import (
     _LOCK,
     AREA_KINDS,
     ASSET_RE,
+    CATEGORY_IMG_RE,
     CLUES_DIR,
     GEOM_KINDS,
     KINDS,
@@ -283,6 +285,16 @@ def _clean_overlays(b: ClueBody, general: str, has_image: bool) -> dict[str, lis
     return out or None
 
 
+def _extra_url(folder: Path, value: str) -> str:
+    """A category image file name as the URL the browser loads it from (versioned by the file's mtime)."""
+    if not CATEGORY_IMG_RE.fullmatch(value):
+        return value
+    path = folder / value
+    if not path.is_file():
+        return ""
+    return f"/api/clues/{folder.name}/files/{value}?v={path.stat().st_mtime_ns}"
+
+
 @router.get("/clues/{cc}/geo/{name}")
 def clue_geo(cc: str, name: str):
     gdf = gpd.read_parquet(_asset(cc, name))
@@ -297,7 +309,9 @@ def clue_geo(cc: str, name: str):
             pd.to_numeric(gdf["extra_max_height"], errors="coerce").fillna(0).astype(int).to_numpy()
         )
     if named and "extra" in gdf.columns:
-        named["extras"] = gdf["extra"].fillna("").astype(str).to_numpy()
+        folder = CLUES_DIR / _cc(cc)
+        extras = gdf["extra"].fillna("").astype(str).map(lambda v: _extra_url(folder, v))
+        named["extras"] = extras.to_numpy()
     return _to_geojson(gdf.geometry.to_numpy(), shades=_shades_of(gdf), precision=None, **named)
 
 
@@ -323,6 +337,10 @@ def add_clue(cc: str, body: ClueBody, request: Request):
                     name = _next_name(folder, body.scope, general, staged[kind].suffix, num)
                     shutil.move(staged[kind], folder / name)
                     names[kind] = name
+            if "polygons" in names:
+                made += rehome_images(
+                    folder / names["polygons"], folder, Path(names["polygons"]).stem
+                )
             entry = {
                 "id": deck_store.new_clue_id(deck),
                 "scope": body.scope,
@@ -491,6 +509,9 @@ def update_clue(cc: str, clue_id: str, body: ClueBody, request: Request):
             target = folder / old["polygons"]
         if target is not None:
             _restandardize(target)
+        old_geo = folder / old["polygons"] if old.get("polygons") else None
+        old_images = set(image_files(old_geo)) if old_geo and old_geo.is_file() else set()
+        fresh_images: list[str] = []
         names: dict[str, str] = {}
         overwrite: dict[
             str, Path
@@ -536,6 +557,12 @@ def update_clue(cc: str, clue_id: str, body: ClueBody, request: Request):
                 shutil.copy2(folder / old_name, folder / name)
                 names[kind] = name
                 renamed.append(kind)
+            if "polygons" in names:
+                fresh_images = rehome_images(
+                    overwrite.get("polygons", folder / names["polygons"]),
+                    folder,
+                    Path(names["polygons"]).stem,
+                )
             kept = {k: old[k] for k in KINDS if old.get(k) and k not in replaced}
             entry = {
                 "id": old["id"],
@@ -604,6 +631,9 @@ def update_clue(cc: str, clue_id: str, body: ClueBody, request: Request):
             for name in fresh_levels:
                 if name not in (old.get("levels") or {}).values():
                     (folder / name).unlink(missing_ok=True)
+            for name in fresh_images:
+                if name not in old_images:
+                    (folder / name).unlink(missing_ok=True)
             raise
         for kind, src in overwrite.items():
             try:
@@ -623,6 +653,9 @@ def update_clue(cc: str, clue_id: str, body: ClueBody, request: Request):
         for name in (old.get("levels") or {}).values():
             if name not in (entry.get("levels") or {}).values() and ASSET_RE.fullmatch(name):
                 (folder / name).unlink(missing_ok=True)
+        if old.get("polygons"):
+            keep = set(image_files(folder / entry["polygons"])) if entry.get("polygons") else set()
+            clear_images(folder, Path(old["polygons"]).stem, keep)
     return entry
 
 
@@ -650,6 +683,8 @@ def delete_clue(cc: str, clue_id: str):
         for kind in (*KINDS, "overlay"):
             if gone.get(kind) and ASSET_RE.fullmatch(gone[kind]):
                 (CLUES_DIR / cc / gone[kind]).unlink(missing_ok=True)
+        if gone.get("polygons"):
+            clear_images(CLUES_DIR / cc, Path(gone["polygons"]).stem)
     return {"ok": True}
 
 

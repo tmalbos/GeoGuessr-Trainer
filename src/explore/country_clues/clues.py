@@ -37,7 +37,10 @@ _LOCK = threading.Lock()
 
 # The overlay of a clue sits next to its geometry file and shares its name: reg_roads_00003.overlay.svg
 # So do the per-depth maps of a prefix-coloured clue (see prefix_groups.py): reg_phonenumbers_00003.d1.parquet
-ASSET_RE = re.compile(r"(nat|reg)_[a-z]+_\d{5}(\.(?:overlay|d\d{1,2}))?\.(webp|svg|csv|parquet)")
+ASSET_RE = re.compile(
+    r"(nat|reg)_[a-z]+_\d{5}(\.(?:overlay|d\d{1,2}|[a-z0-9_]{1,64}))?\.(webp|svg|csv|parquet)"
+)
+CATEGORY_IMG_RE = re.compile(r"(nat|reg)_[a-z]+_\d{5}\.[a-z0-9_]{1,64}\.webp")
 TOKEN_RE = re.compile(r"[0-9a-f]{32}")
 
 # Countries that have at least one clue. Built from disk on first request,

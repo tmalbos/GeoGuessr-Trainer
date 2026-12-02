@@ -5,6 +5,8 @@ import { makeProjection } from "./projections.js";
 import "./import-extras.css";
 import "./areas.css";
 
+export const isImageExtra = (s) => typeof s === "string" && (s.startsWith("data:image/") || s.startsWith("/api/clues/"));
+
 // A region (polygons / lines / points, lon/lat GeoJSON) drawn ON its country: the country's outline and
 // first-level borders come from the backend (/clues/{cc}/base), so the region is never shown floating alone.
 const cache = new Map();
@@ -263,7 +265,7 @@ const groupsOf = (g) => {
       const extra = g.extras?.[i];
       const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : [];
       if (name && polys.length) by.set(name, [...(by.get(name) ?? []), ...polys]);
-      if (name && !img.has(name) && typeof extra === "string" && extra.startsWith("data:image/")) img.set(name, extra);
+      if (name && !img.has(name) && isImageExtra(extra)) img.set(name, extra);
     });
     GROUPS.set(g, [...by].map(([name, coordinates]) => [name, { type: "MultiPolygon", coordinates }, img.get(name) ?? null]));
   }
@@ -597,7 +599,7 @@ export function useImageDims(uris) {
     SUBS.add(bump);
     return () => SUBS.delete(bump);
   }, []);
-  useEffect(() => { for (const uri of uris) if (uri.startsWith("data:image/")) loadDims(uri); });
+  useEffect(() => { for (const uri of uris) if (isImageExtra(uri)) loadDims(uri); });
   return ver;
 }
 
@@ -656,7 +658,7 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
   const [scale, setScale] = useState(0); // screen px per map unit: names are sized and fitted in real px
   const [box, setBox] = useState([0, 0]);
   const [hoveredArea, setHoveredArea] = useState(null);
-  useImageDims(layers.flatMap((g) => g.extras ?? []));
+  useImageDims(showNames ? layers.flatMap((g) => g.extras ?? []) : []);
   const settled = useSettled(viewKeyOf(zoom, focus, scale), SETTLE_MS);
   const [held] = useState(() => ({ lay: null })); // the last layout, kept while the view moves
   useEffect(() => {
@@ -733,7 +735,11 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
     : null;
     held.lay = lay;
   }
-  const fire = (a) => { if (!pan?.current.moved) onArea?.(a); };
+  const fire = (a) => {
+    if (pan?.current.moved) return;
+    if (!showNames) layers.forEach((g) => (g.extras ?? []).forEach((x) => isImageExtra(x) && loadDims(x)));
+    onArea?.(a);
+  };
   const panDown = (e) => {
     if (!pan) return;
     pan.current.moved = false;

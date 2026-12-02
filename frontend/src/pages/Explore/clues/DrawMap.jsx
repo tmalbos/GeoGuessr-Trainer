@@ -54,6 +54,16 @@ async function toDataUri(url) {
   return c.toDataURL("image/webp", 0.8);
 }
 
+const toDataUrl = async (url) => {
+  const blob = await (await fetch(url)).blob();
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result);
+    r.onerror = () => rej(r.error);
+    r.readAsDataURL(blob);
+  });
+};
+
 // The same image slot a regional clue's photo uses, for one category. `value` = its stored data URI (or undefined).
 function CategoryImage({ name, value, look, onChange, onLook }) {
   const ed = useRef(null);
@@ -199,7 +209,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
     let off = false;
     fetch(`/api/clues/${cc}/geo/${stored}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
-      .then((g) => {
+      .then(async (g) => {
         if (off) return;
         if (!g.names) { // not made with this tool: all of it becomes one category to repaint or erase
           const coordinates = g.geometries.flatMap((geom) => (geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : []));
@@ -213,9 +223,11 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
           const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : [];
           parts[at.get(g.names[i])].push(...polys);
         });
+        const extras = await Promise.all((g.extras ?? []).map((x) => (x.startsWith("/api/") ? toDataUrl(x).catch(() => "") : x)));
+        if (off) return;
         setCustom(Object.fromEntries(names.map((n, slot) => [slot, n])));
         setItems(parts.map((coordinates, slot) => ({ op: "shape", slot, gid: newGid(), geometry: { type: "MultiPolygon", coordinates } })));
-        setImages(Object.fromEntries((g.extras ?? []).map((x, i) => [at.get(g.names[i]), x]).filter(([, x]) => x.startsWith("data:image/"))));
+        setImages(Object.fromEntries(extras.map((x, i) => [at.get(g.names[i]), x]).filter(([, x]) => x.startsWith("data:image/"))));
         setLooks(Object.fromEntries(g.names.map((n, i) => [at.get(n), { blur: !!g.extra_blurs?.[i], maxH: g.extra_heights?.[i] || null }])));
         setOvl(Object.fromEntries(names.map((n, slot) => [slot, storedOverlays?.[n] ?? []])));
         setColored(g.colors.some((c) => c.toLowerCase() !== PALE));
