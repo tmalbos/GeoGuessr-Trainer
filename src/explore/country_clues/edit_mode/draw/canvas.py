@@ -217,7 +217,7 @@ def _stroke(points: list[list[float]], width: float):
     k = math.cos(math.radians(points[0][1])) or 1e-6
     pts = [(p[0] * k, p[1]) for p in points]
     line = shapely.Point(pts[0]) if len(pts) == 1 else shapely.LineString(pts)
-    g = line.buffer(max(width, 1e-6) / 2, quad_segs=4)
+    g = line.buffer(max(width, 1e-6) / 2, quad_segs=16)
     return shapely.transform(g, lambda c: c / np.array([k, 1.0]))
 
 

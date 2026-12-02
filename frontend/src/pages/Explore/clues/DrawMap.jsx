@@ -39,7 +39,7 @@ const zoomView = (v, px, py, f, H) => {
   const k = w / v.w;
   return clampView({ w, x: px - (px - v.x) * k, y: py - (py - v.y) * k }, H);
 };
-const pathOf = (pts) => `M${(pts.length === 1 ? [pts[0], pts[0]] : pts).map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L")}`;
+const pathOf = (pts) => `M${(pts.length === 1 ? [pts[0], pts[0]] : pts).map((p) => `${p[0].toFixed(3)} ${p[1].toFixed(3)}`).join("L")}`;
 
 const MAX_PX = 640;
 
@@ -284,8 +284,8 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
       onView?.(null);
     }
   }, [projection]); // eslint-disable-line react-hooks/exhaustive-deps
-  const landD = useMemo(() => (proj ? shapes(base, proj.fwd).polys : ""), [proj, base]);
-  const unitPaths = useMemo(() => (proj && units ? units.map((u) => ({ id: u.id, name: u.name, d: shapes(u.geometry, proj.fwd).polys })) : []), [proj, units]);
+  const landD = useMemo(() => (proj ? shapes(base, proj.fwd, 3).polys : ""), [proj, base]);
+  const unitPaths = useMemo(() => (proj && units ? units.map((u) => ({ id: u.id, name: u.name, d: shapes(u.geometry, proj.fwd, 3).polys })) : []), [proj, units]);
   const fillOf = useMemo(() => (colored ? colorOf : () => PALE), [colored, palette, slotColors]); // eslint-disable-line react-hooks/exhaustive-deps
   // Names on the drawn areas (the "Show category names" setting): printed where they fit, so zooming in adds more.
   const [svgBox, setSvgBox] = useState([0, 0]);

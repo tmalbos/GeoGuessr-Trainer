@@ -7,11 +7,11 @@ const MARGIN = 50;
 // The path of an item in a projection, worked out once per projection (items are only ever added, never edited).
 // Strokes keep their lon/lat points, so they follow a change of projection.
 const PATHS = new WeakMap(); // fwd -> item -> path
-const line = (pts) => `M${(pts.length === 1 ? [pts[0], pts[0]] : pts).map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L")}`;
+const line = (pts) => `M${(pts.length === 1 ? [pts[0], pts[0]] : pts).map((p) => `${p[0].toFixed(3)} ${p[1].toFixed(3)}`).join("L")}`;
 const pathOf = (it, fwd) => {
   let seen = PATHS.get(fwd);
   if (!seen) { seen = new WeakMap(); PATHS.set(fwd, seen); }
-  if (!seen.has(it)) seen.set(it, it.points?.length ? line(it.points.map(fwd)) : shapes(it.geometry, fwd).polys);
+  if (!seen.has(it)) seen.set(it, it.points?.length ? line(it.points.map(fwd)) : shapes(it.geometry, fwd, 3).polys);
   return seen.get(it);
 };
 

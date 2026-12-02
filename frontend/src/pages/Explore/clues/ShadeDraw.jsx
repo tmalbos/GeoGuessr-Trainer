@@ -31,7 +31,7 @@ const zoomView = (v, px, py, f, H) => {
   const k = w / v.w;
   return clampView({ w, x: px - (px - v.x) * k, y: py - (py - v.y) * k }, H);
 };
-const pathOf = (pts) => `M${(pts.length === 1 ? [pts[0], pts[0]] : pts).map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join("L")}`;
+const pathOf = (pts) => `M${(pts.length === 1 ? [pts[0], pts[0]] : pts).map((p) => `${p[0].toFixed(3)} ${p[1].toFixed(3)}`).join("L")}`;
 const alpha = (shade) => 0.85 * shadeFactor(shade);
 
 /** Draw a regional clue's area on top of its country, in fixed shades of the stain colour (Settings).
@@ -161,8 +161,8 @@ export default function ShadeDraw({ cc, stage, onResult, stored, storedView, onV
       onView?.(null);
     }
   }, [projection]); // eslint-disable-line react-hooks/exhaustive-deps
-  const landD = useMemo(() => (proj ? shapes(base, proj.fwd).polys : ""), [proj, base]);
-  const unitPaths = useMemo(() => (proj && units ? units.map((u) => ({ id: u.id, name: u.name, d: shapes(u.geometry, proj.fwd).polys })) : []), [proj, units]);
+  const landD = useMemo(() => (proj ? shapes(base, proj.fwd, 3).polys : ""), [proj, base]);
+  const unitPaths = useMemo(() => (proj && units ? units.map((u) => ({ id: u.id, name: u.name, d: shapes(u.geometry, proj.fwd, 3).polys })) : []), [proj, units]);
   // Shades are drawn opaque (the colour mixed into the land colour), so overlapping strokes look the same as the server result.
   const fillOf = useMemo(() => (s) => `color-mix(in srgb, ${color} ${Math.round(alpha(s) * 100)}%, #f6f4e4)`, [color]);
   const pickRef = useRef(null);

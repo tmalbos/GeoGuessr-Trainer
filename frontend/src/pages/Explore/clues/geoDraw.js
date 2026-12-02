@@ -1,6 +1,4 @@
 // Turns GeoJSON (lon/lat) into SVG path data. No dependencies.
-const f = (n) => n.toFixed(1);
-
 /** How strong a shade is drawn: fixed per shade (0 = the main tone ... 3 = the lightest), never relative to the other
  *  shades a clue has. Shade = how rare that part of a region is: higher = rarer = lighter. Multiply by the base opacity.
  *  Keep equal to SHADE_FACTORS in src/geo/clue_overlay.py. */
@@ -44,9 +42,9 @@ export function alignedProjection(bbox, w, h) {
   return ([lon, lat]) => [(lon - x0) * sx, (y1 - lat) * sy];
 }
 
-export function shapes(gj, project) {
+export function shapes(gj, project, digits = 1) {
   const out = { polys: "", lines: "", pts: [] };
-  const ring = (r, close) => r.map((c, i) => { const [x, y] = project(c); return `${i ? "L" : "M"}${f(x)} ${f(y)}`; }).join("") + (close ? "Z" : "");
+  const ring = (r, close) => r.map((c, i) => { const [x, y] = project(c); return `${i ? "L" : "M"}${x.toFixed(digits)} ${y.toFixed(digits)}`; }).join("") + (close ? "Z" : "");
   const add = (g) => {
     switch (g.type) {
       case "GeometryCollection": g.geometries.forEach(add); break;
