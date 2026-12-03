@@ -88,10 +88,10 @@ export function loadCountry(cc, { groups, onItems, onError }) {
     let nat = [];
     try {
       refreshStainColor();
-      const cold = !seen.has(cc);
-      const [index, first] = await Promise.all([api(`/clues/${cc}/index`), cold ? api(`/clues/${cc}?scope=nat`) : []]);
+      const natRequest = seen.has(cc) ? Promise.resolve([]) : api(`/clues/${cc}?scope=nat`);
+      natRequest.catch(() => {});
+      const index = await api(`/clues/${cc}/index`);
       if (stopped) return;
-      nat = first;
       seen.add(cc);
       index.forEach((s) => versions.set(s.id, s.v));
       items = index.map((s) => {
@@ -99,11 +99,13 @@ export function loadCountry(cc, { groups, onItems, onError }) {
         if (!hit) return { ...s, loading: true };
         return hit.v === s.v ? hit.clue : { ...hit.clue, stale: true };
       });
+      emit(); // every clue is on the page now, as a placeholder of its real size
+      nat = await natRequest;
+      if (stopped) return;
       if (nat.length) apply(nat, index.filter((s) => s.scope === "nat").map((s) => s.id));
-      else emit();
     } catch (e) {
-      if (!stopped) onError(e, true);
-      return;
+      if (!stopped) onError(e, !items.length);
+      if (!items.length) return;
     }
     await pictures(nat);
     ready = true;
