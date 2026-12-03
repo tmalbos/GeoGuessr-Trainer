@@ -8,6 +8,8 @@ import { streetViewAvailable } from "../../../lib/mapProviders.js";
 import { invalidateClueCountries, setHasClues } from "../clueCountries.js";
 import ClueCard, { SourceChip } from "./ClueCard.jsx";
 import ClueEditor from "./ClueEditor.jsx";
+import { loadCountry } from "./clueLoader.js";
+import ClueSkeleton from "./ClueSkeleton.jsx";
 import EmptyCat from "./EmptyCat.jsx";
 import { groupBlocks } from "./relations.js";
 import { LocationIcon } from "./tagUi.jsx";
@@ -23,6 +25,21 @@ const locOf = (c) => c.tags.find((t) => LOCATION_TAGS.includes(t));
 const locMatches = (c, loc) => !loc || locOf(c) === loc || (loc !== "Anywhere" && locOf(c) === "Anywhere");
 const UNDO_MS = 5000;
 const MIN_GROUP = 6; // a regional category gets its own group only with more clues than this
+const byScore = (a, b) => (b.score ?? -1) - (a.score ?? -1);
+
+/** The groups the page shows (and the jump buttons list): { key, icon, label, items }. Works on stubs too. */
+function sectionsOf(list) {
+  const out = [];
+  if (!list.length) return out;
+  const nat = list.filter((c) => c.scope !== "reg").sort(byScore);
+  const reg = list.filter((c) => c.scope === "reg").sort(byScore);
+  const big = GENERAL_TAGS.filter((t) => reg.filter((c) => catOf(c) === t).length >= MIN_GROUP);
+  if (nat.length) out.push({ key: "nat", icon: "🌍", label: "National", items: nat });
+  const rest = reg.filter((c) => !big.includes(catOf(c)));
+  if (rest.length) out.push({ key: "reg", icon: "📍", label: "Regional", items: rest });
+  for (const t of big) out.push({ key: t, icon: CATEGORY_ICONS[t], label: t, items: reg.filter((c) => catOf(c) === t) });
+  return out;
+}
 const Funnel = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
   strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z" /></svg>;
 const ImportIcon = () => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
@@ -134,6 +151,7 @@ export default function ClueList({ id, name, editing, collapsed, query }) {
   const impRef = useRef(null);
   impRef.current = imp;
   const addAt = useRef(null); // where the list was on screen when "Add clue" was pressed
+  const loader = useRef(null); // the running load of this country's clues (see clueLoader.js)
 
   useEffect(() => { setFslot(document.getElementById("clue-filter-slot")); }, []);
 
@@ -141,14 +159,19 @@ export default function ClueList({ id, name, editing, collapsed, query }) {
     let off = false;
     // The old list stays on screen while this runs: blanking it first shrank the column and yanked
     // the scroll position back to the top every time a clue was saved or deleted.
-    api(`/clues/${id}`).then((d) => {
+    const run = loadCountry(id, {
+      groups: (list) => sectionsOf(list).map((s) => s.items.map((c) => c.id)),
+      onItems: (list) => {
         if (off) return;
-        setItems(d);
+        setItems(list);
         setErr("");
         // This list is the truth about whether the country has clues: tell the world map without refetching.
-        setHasClues(id, d.length > 0);
-      }).catch((e) => { if (!off) { setErr(errorText(e)); setItems(null); } });
-    return () => { off = true; };
+        setHasClues(id, list.length > 0);
+      },
+      onError: (e, fatal) => { if (!off) { setErr(errorText(e)); if (fatal) setItems(null); } },
+    });
+    loader.current = run;
+    return () => { off = true; run.stop(); };
   }, [id, version]);
 
   const stopImport = useCallback(() => {
@@ -280,7 +303,7 @@ export default function ClueList({ id, name, editing, collapsed, query }) {
     addAt.current = null;
     if (!at) return;
     try {
-      const fresh = await api(`/clues/${id}`);
+      const fresh = await api(`/clues/${id}/index`);
       const known = new Set(before.map((c) => c.id));
       const entry = fresh.find((c) => !known.has(c.id));
       if (!entry) return;
@@ -351,7 +374,7 @@ export default function ClueList({ id, name, editing, collapsed, query }) {
   const filtered = visible.filter((c) => (!cat || catOf(c) === cat) && locMatches(c, loc)
     && (!scope || c.scope === scope) && (!ids || ids.has(c.id)));
   // `key` = the block the card is shown in (clues can only be dragged inside their own block).
-  const card = (c, key, opts = {}) => <ClueCard key={c.id} cc={id} clue={c} editing={editing} onDelete={remove} onEdit={setForm}
+  const card = (c, key, opts = {}) => c.loading ? <ClueSkeleton key={c.id} clue={c} collapsed={collapsed} /> : <ClueCard key={c.id} cc={id} clue={c} editing={editing} onDelete={remove} onEdit={setForm}
     dragging={drag?.id === c.id} over={over === c.id} showTags={opts.showTags !== false} showSource={opts.showSource !== false} collapsed={collapsed}
     onGrab={(e) => grab(e, c, key)} onOver={(e) => hover(e, c, key)} onDrop={(e) => drop(e, c, key)} onRelease={release} />;
   // Clues joined by a "group" relation are drawn together inside one box. The tags of the first clue and
@@ -373,23 +396,15 @@ export default function ClueList({ id, name, editing, collapsed, query }) {
   // Clues are ordered by medal score (best first; unscored last, keeping their saved order among themselves).
   // National clues are one group. Regional clues get a group per category with more than MIN_GROUP clues;
   // all the other regional clues share one "Regional" group, shown before the category groups.
-  const byScore = (a, b) => (b.score ?? -1) - (a.score ?? -1);
-  const sections = []; // { key, icon, label, items }
-  if (filtered.length) {
-    const nat = filtered.filter((c) => c.scope !== "reg").sort(byScore);
-    const reg = filtered.filter((c) => c.scope === "reg").sort(byScore);
-    const big = GENERAL_TAGS.filter((t) => reg.filter((c) => catOf(c) === t).length >= MIN_GROUP);
-    if (nat.length) sections.push({ key: "nat", icon: "🌍", label: "National", items: nat });
-    const rest = reg.filter((c) => !big.includes(catOf(c)));
-    if (rest.length) sections.push({ key: "reg", icon: "📍", label: "Regional", items: rest });
-    for (const t of big) sections.push({ key: t, icon: CATEGORY_ICONS[t], label: t, items: reg.filter((c) => catOf(c) === t) });
-  }
+  const sections = sectionsOf(filtered);
   const heading = (s) => <h4 className="clue-group" data-group={s.key}>{s.icon && <span aria-hidden="true">{s.icon}</span>} {s.label} <span className="count">{s.items.length}</span></h4>;
   const list = !sections.length ? null
     : sections.length === 1 ? blocks(sections[0].items, sections[0].key)
       : sections.map((s) => <section key={s.key}>{heading(s)}{blocks(s.items, s.key)}</section>);
   // Scrolls the page so the group's title is at the top of the view.
   const jump = (key) => {
+    const sec = sections.find((s) => s.key === key);
+    if (sec) loader.current?.prioritize(sec.items.map((c) => c.id));
     const el = document.querySelector(`[data-group="${CSS.escape(key)}"]`);
     const box = el?.closest(".cp");
     if (!box) return;

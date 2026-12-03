@@ -60,7 +60,7 @@ function Media({ cc, clue, children, onArea, selected }) {
     <div className="clue-photo" style={photoFit(ovH)}>
       {clue.image
         ? <>
-            <img src={fileUrl(cc, clue.image, clue.rev)} alt="" loading="lazy"
+            <img src={fileUrl(cc, clue.image, clue.rev)} alt="" loading="lazy" width={clue.image_size?.[0]} height={clue.image_size?.[1]}
               className={clue.blur ? "clue-blur" : undefined} tabIndex={clue.blur ? 0 : undefined}
               title={clue.blur ? "Hover to reveal" : undefined} />
             {isReg && <div className="clue-ov" ref={setOvNode}>

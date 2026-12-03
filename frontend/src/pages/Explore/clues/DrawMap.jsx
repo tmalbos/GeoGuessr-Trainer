@@ -55,13 +55,12 @@ async function toDataUri(url) {
 }
 
 const toDataUrl = async (url) => {
-  const blob = await (await fetch(url)).blob();
-  return new Promise((res, rej) => {
-    const r = new FileReader();
-    r.onload = () => res(r.result);
-    r.onerror = () => rej(r.error);
-    r.readAsDataURL(blob);
-  });
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:image/webp;base64,${btoa(bin)}`;
 };
 
 // The same image slot a regional clue's photo uses, for one category. `value` = its stored data URI (or undefined).
@@ -223,7 +222,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
           const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : [];
           parts[at.get(g.names[i])].push(...polys);
         });
-        const extras = await Promise.all((g.extras ?? []).map((x) => (x.startsWith("/api/") ? toDataUrl(x).catch(() => "") : x)));
+        const extras = await Promise.all((g.extras ?? []).map((x) => (x.startsWith("/api/") ? toDataUrl(x) : x)));
         if (off) return;
         setCustom(Object.fromEntries(names.map((n, slot) => [slot, n])));
         setItems(parts.map((coordinates, slot) => ({ op: "shape", slot, gid: newGid(), geometry: { type: "MultiPolygon", coordinates } })));
