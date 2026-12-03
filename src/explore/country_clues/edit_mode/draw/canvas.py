@@ -29,6 +29,9 @@ PALETTE = [
     "#c4b78c",
     "#9bba5f",
 ]
+_GRID = (
+    1e-9  # degrees (~0.1 mm): every shape that enters the canvas, and every unit, sits on this grid
+)
 PALE = "#f6f4e4"  # the land color of the clue maps: used when the areas are not painted with different colors
 ADJ_TOL_DEG = 0.005  # areas closer than this (~500 m) count as neighbours
 MIN_DISTANCE = 40.0  # Lab distance a color should keep from its neighbours' colors
@@ -175,7 +178,7 @@ def _units(local, cc: str, level: int) -> list[tuple[str, object]]:
         return _UNITS[key]
     if level == 0:
         outline = _outline(local, cc)
-        out = [] if outline is None else [(cc, outline)]
+        out = [] if outline is None else [(cc, _polygonal(shapely.set_precision(outline, _GRID)))]
     else:
         layer, all_cols = _layer(local, cc)
         cols = all_cols[:level]
@@ -188,6 +191,7 @@ def _units(local, cc: str, level: int) -> list[tuple[str, object]]:
         names, geoms = [], []
         for label, grp in layer.groupby(labels, sort=True):
             g = _polygonal(shapely.union_all(shapely.make_valid(grp.geometry.to_numpy())))
+            g = None if g is None else _polygonal(shapely.set_precision(g, _GRID))
             if g is not None:
                 names.append(str(label).strip(" ·") or "—")
                 geoms.append(g)
@@ -223,6 +227,10 @@ def _stroke(points: list[list[float]], width: float):
 
 # ── painting: everything drawn so far, kept as polygon parts so a change only touches what it overlaps ──
 
+_UNOWNED = -3  # label of a face that neither the new shape nor any old part covers
+_THIN = (
+    4 * _GRID
+)  # an unowned face narrower than this is rounding, not land (see _Canvas._absorb_slivers)
 _DEAD = (math.inf, math.inf, -math.inf, -math.inf)  # bounds of a removed part: no box ever meets it
 _STATE_LOCK = threading.Lock()
 _STATES: OrderedDict[int, "_Canvas"] = (
@@ -294,9 +302,10 @@ def _poly_list(g) -> list:
 class _Canvas:
     """The painted result as separate polygon parts (geometry, category, bounding box), kept in numpy arrays.
 
-    Painting something subtracts it from the parts of the OTHER categories it really overlaps. Those are found with
-    the bounding boxes first, so the cost of a change does not grow with the number of categories or areas.
-    Parts are never simplified, snapped or clipped: they are the units' own geometry minus what was painted over.
+    Painting something re-cuts the parts it overlaps or touches (see paint). Those are found with the bounding boxes
+    first, so the cost of a change does not grow with the number of categories or areas.
+    Parts are never simplified or clipped: they are the units' own geometry (on the _GRID precision) re-cut by
+    what was painted over them.
     """
 
     def __init__(self) -> None:
@@ -349,37 +358,68 @@ class _Canvas:
         self.geoms, self.cats, self.bounds = geoms, cats, bounds
 
     def paint(self, geom, name: str | None) -> None:
-        """Paint `geom` in category `name`; name None erases it from every category."""
+        """Paint `geom` in category `name`; name None erases it from every category.
+
+        Everything the new shape overlaps or touches is re-cut TOGETHER with it: the boundaries of the new shape and
+        of those parts are noded once, on the _GRID precision, and every resulting face goes to the new shape (when
+        it lies inside it) or stays with the part it came from. Cutting each part on its own (one `difference` per
+        part) re-computes the crossing points of the same edge once per part, and the ~1e-16 differences between
+        those results are the hairline gaps between categories. One noding gives every shared edge the same
+        vertices, so the categories tile the painted area exactly.
+        """
         parts = _poly_list(geom)
         if not parts:
             return
         cut = geom if geom.geom_type in {"Polygon", "MultiPolygon"} else shapely.union_all(parts)
+        cut = shapely.set_precision(cut, _GRID)
+        parts = _poly_list(cut)
+        if not parts:
+            return
         cb = shapely.bounds(cut)
         cat = None if name is None else self.ids.setdefault(name, len(self.ids))
         n = self.n
+        idx = np.empty(0, dtype=np.int64)
         if n:
             b = self.bounds[:n]
             hit = (b[:, 0] <= cb[2]) & (b[:, 2] >= cb[0]) & (b[:, 1] <= cb[3]) & (b[:, 3] >= cb[1])
-            if cat is not None:
-                hit &= self.cats[:n] != cat
-            idx = np.flatnonzero(hit)
+            idx = np.flatnonzero(hit & (self.cats[:n] >= 0))
             if len(idx):
                 shapely.prepare(cut)
                 idx = idx[shapely.intersects(cut, self.geoms[idx])]
-            if len(
-                idx
-            ):  # parts that only touch the new shape along an edge are left exactly as they are
-                idx = idx[shapely.relate_pattern(cut, self.geoms[idx], "T********")]
-            if len(idx):
-                new = shapely.difference(self.geoms[idx], cut)
-                gone = shapely.is_empty(new)
-                alive = idx[~gone]
-                self.geoms[alive] = new[~gone]
-                self.bounds[alive] = shapely.bounds(new[~gone])
-                dead = idx[gone]
-                self.geoms[dead] = None
-                self.cats[dead] = -1
-                self.bounds[dead] = _DEAD
+        if len(idx):
+            old, old_cats = self.geoms[idx], self.cats[idx].copy()
+            every = np.empty(len(old) + 1, dtype=object)
+            every[:-1] = old
+            every[-1] = cut
+            lines = shapely.union_all(shapely.boundary(every), grid_size=_GRID)
+            faces = np.array(
+                [f for f in shapely.get_parts(shapely.polygonize([lines])) if not f.is_empty],
+                dtype=object,
+            )
+            self.geoms[idx] = None
+            self.cats[idx] = -1
+            self.bounds[idx] = _DEAD
+            if len(faces):
+                spots = shapely.point_on_surface(faces)
+                inside = shapely.covers(cut, spots)
+                owner = np.full(len(faces), -1, dtype=np.int64)
+                q, t = shapely.STRtree(old).query(spots, predicate="intersects")
+                owner[q] = t
+                painted = -1 if cat is None else cat
+                face_cat = np.where(
+                    inside, painted, np.where(owner >= 0, old_cats[owner.clip(0)], _UNOWNED)
+                )
+                self._absorb_slivers(faces, face_cat)
+                keep = face_cat >= 0
+                faces, face_cat = faces[keep], face_cat[keep]
+                if len(faces):
+                    self._room(len(faces))
+                    k = self.n
+                    self.geoms[k : k + len(faces)] = faces
+                    self.cats[k : k + len(faces)] = face_cat
+                    self.bounds[k : k + len(faces)] = shapely.bounds(faces)
+                    self.n = k + len(faces)
+            return
         if cat is None:
             return
         self._room(len(parts))
@@ -390,6 +430,28 @@ class _Canvas:
         self.cats[k : k + len(parts)] = cat
         self.bounds[k : k + len(parts)] = shapely.bounds(arr)
         self.n = k + len(parts)
+
+    @staticmethod
+    def _absorb_slivers(faces: np.ndarray, face_cat: np.ndarray) -> None:
+        """Gives each unowned face thinner than a few grid cells to the neighbour it shares the most boundary with.
+
+        Such a face can't be real land: at the _GRID precision it is indistinguishable from the rounding of the edges
+        around it. Wider unowned faces are land nobody painted and stay empty.
+        """
+        lost = np.flatnonzero(face_cat == _UNOWNED)
+        if not len(lost):
+            return
+        # width = area / (perimeter / 2)
+        thin = lost[2 * shapely.area(faces[lost]) < _THIN * shapely.length(faces[lost])]
+        known = np.flatnonzero(face_cat != _UNOWNED)
+        if not len(thin) or not len(known):
+            return
+        tree = shapely.STRtree(faces[known])
+        for i in thin:
+            near = known[tree.query(faces[i], predicate="intersects")]
+            if len(near):
+                shared = shapely.length(shapely.intersection(faces[i], faces[near]))
+                face_cat[i] = face_cat[near[int(np.argmax(shared))]]
 
     def at(self, pt) -> int | None:
         """Id of the category painted on a point (None when nothing is)."""
