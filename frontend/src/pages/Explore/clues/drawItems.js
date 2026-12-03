@@ -9,6 +9,20 @@ export const newGid = () => (globalThis.crypto?.randomUUID
   ? globalThis.crypto.randomUUID().replaceAll("-", "")
   : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`);
 
+/** A right / middle button drag that ends outside the map would open the browser's context menu there (the map only blocks
+ *  its own). Call it on press: the next context menu is swallowed until a moment after the button is released. */
+export function swallowContextMenu() {
+  const stop = (e) => e.preventDefault();
+  const release = () => {
+    window.removeEventListener("pointerup", release, true);
+    window.removeEventListener("pointercancel", release, true);
+    setTimeout(() => document.removeEventListener("contextmenu", stop, true), 100);
+  };
+  document.addEventListener("contextmenu", stop, true);
+  window.addEventListener("pointerup", release, true);
+  window.addEventListener("pointercancel", release, true);
+}
+
 /** The item as the server wants it: no drawing-only fields, and no geometry for a shape the server already holds. */
 export function wire(item, known) {
   const { d: _d, w: _w, ...rest } = item;

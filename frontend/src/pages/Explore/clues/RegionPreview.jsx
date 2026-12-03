@@ -753,13 +753,17 @@ export default function RegionPreview({ cc, layers, stains, onStain, onArea, sel
   };
   const panMove = (e) => {
     const d = pan?.current.drag;
-    if (!d || !scale) return;
+    if (!d) return;
+    if (!e.buttons) { pan.current.drag = null; return; } // the release got lost: forget that old drag instead of panning from it
+    const live = svgEl?.getScreenCTM()?.a || scale; // screen px per map unit, read now so it is never stale
+    if (!live) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!pan.current.moved && Math.hypot(dx, dy) < 4) return;
+    if (!pan.current.moved) e.currentTarget.setPointerCapture(e.pointerId); // keep following the pointer outside the map
     pan.current.moved = true;
-    const x = Math.min(Math.max(d.vx - dx / scale, 0), W - vw);
-    const y = Math.min(Math.max(d.vy - dy / scale, 0), H - vh);
+    const x = Math.min(Math.max(d.vx - dx / live, 0), W - vw);
+    const y = Math.min(Math.max(d.vy - dy / live, 0), H - vh);
     onZoom?.({ ...zoom, k: zk, fx: (x + vw / 2) / W, fy: (y + vh / 2) / H });
   };
   const panEnd = () => { if (pan) pan.current.drag = null; };

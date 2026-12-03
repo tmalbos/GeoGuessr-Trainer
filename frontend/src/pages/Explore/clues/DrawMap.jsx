@@ -3,7 +3,7 @@ import { api, errorText } from "../../../lib/api.js";
 import { DEFAULT_DRAW_LEVEL_SHORTCUTS, sameShortcut } from "../../../lib/shortcut.js";
 import { bboxOf, shapes } from "./geoDraw.js";
 import { discardStaged, loadImage, stagedUrl } from "./imageTools.js";
-import { markKnown, newGid, reuseGeometry, sendItems, wire } from "./drawItems.js";
+import { markKnown, newGid, reuseGeometry, sendItems, swallowContextMenu, wire } from "./drawItems.js";
 import { LabelLayer, layoutLabels, useImageDims, useSettled, visibleView } from "./RegionPreview.jsx";
 import ClueImage from "./ClueImage.jsx";
 import PaintedLayer, { Units } from "./PaintedLayer.jsx";
@@ -157,6 +157,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
   const cycle = useRef({ options: [0], sel: 0 });
   const svg = useRef(null);
   const drag = useRef(null);
+  const panned = useRef(false); // the last press-and-drag moved the map: the click that ends it is not a fill
   const had = useRef(false);
   const stageRef = useRef(stage);
   stageRef.current = stage;
@@ -474,6 +475,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
   const pickRef = useRef(null);
   // Bucket fill: the server works out the connected empty area (or the clicked colour's area) inside the division under the click.
   pickRef.current = async (u, e) => {
+    if (panned.current) return; // the click that ends a pan is not a fill
     const p = toSvg(e);
     if (!p) return;
     const whole = e.shiftKey; // Shift: fill every piece of the division, reachable or not
@@ -511,8 +513,9 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
   const down = (e) => {
     const alt = e.button === 1 || e.button === 2;
     if (alt || (tool === "fill" && e.button === 0)) {
-      if (alt) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }
+      if (alt) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); swallowContextMenu(); }
       drag.current = { kind: "pan", x: e.clientX, y: e.clientY, v: view, moved: alt };
+      panned.current = false;
       return;
     }
     if (e.button) return;
@@ -532,11 +535,13 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
     const d = drag.current;
     if (!d) return;
     if (d.kind === "pan") {
+      if (!e.buttons) { drag.current = null; return; } // the release got lost (menu, window edge): forget that old drag
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
       if (!d.moved) {
         if (Math.hypot(dx, dy) < DRAG_PX) return;
         d.moved = true;
+        panned.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
       }
       const r = svg.current.getBoundingClientRect(); // fitted inside the box: the tighter side sets the scale

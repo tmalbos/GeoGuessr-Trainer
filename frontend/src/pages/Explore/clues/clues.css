@@ -16,7 +16,9 @@
 @media (max-width: 900px) { .clue { grid-template-columns: 1fr; } }
 
 /* ── Clue maps ── */
-.cl-svg { display: block; width: 100%; height: auto; max-height: 336px; }
+.cl-svg { display: block; width: 100%; height: auto; max-height: 336px; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+/* The area names are SVG text: without this, pressing on one starts a browser text drag instead of a pan. */
+.cl-svg text, .cl-svg image { user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
 .cl-r { fill: #f6f4e4; stroke: #8b98a8; stroke-width: 1px; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .cl-r.full { fill: #c8283a; }
 .cl-r.part { fill: #e8908f; }

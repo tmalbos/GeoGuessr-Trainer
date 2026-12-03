@@ -3,7 +3,7 @@ import { api, errorText } from "../../../lib/api.js";
 import { DEFAULT_DRAW_LEVEL_SHORTCUTS, sameShortcut } from "../../../lib/shortcut.js";
 import { bboxOf, shadeFactor, shapes } from "./geoDraw.js";
 import { discardStaged } from "./imageTools.js";
-import { markKnown, newGid, sendItems, wire } from "./drawItems.js";
+import { markKnown, newGid, sendItems, swallowContextMenu, wire } from "./drawItems.js";
 import PaintedLayer, { Units } from "./PaintedLayer.jsx";
 import { setDrawBusy } from "./drawBusy.js";
 import { TileBackdrop, TilesIcon, WarpedBackdrop } from "./drawTiles.jsx";
@@ -60,6 +60,7 @@ export default function ShadeDraw({ cc, stage, onResult, stored, storedView, onV
   const known = useRef(new Set()); // gids of the shapes the server already holds: their geometry is not sent again
   const svg = useRef(null);
   const drag = useRef(null);
+  const panned = useRef(false); // the last press-and-drag moved the map: the click that ends it is not a fill
   const had = useRef(false);
   const shiftAt = useRef(0);
   const stageRef = useRef(stage);
@@ -168,6 +169,7 @@ export default function ShadeDraw({ cc, stage, onResult, stored, storedView, onV
   const pickRef = useRef(null);
   // Bucket fill: the server works out the connected empty area (or the clicked colour's area) inside the division under the click.
   pickRef.current = async (u, e) => {
+    if (panned.current) return; // the click that ends a pan is not a fill
     const p = toSvg(e);
     if (!p) return;
     const whole = e.shiftKey; // Shift: fill every piece of the division, reachable or not
@@ -314,8 +316,9 @@ export default function ShadeDraw({ cc, stage, onResult, stored, storedView, onV
   const down = (e) => {
     const alt = e.button === 1 || e.button === 2;
     if (alt || (tool === "fill" && e.button === 0)) {
-      if (alt) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }
+      if (alt) { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); swallowContextMenu(); }
       drag.current = { kind: "pan", x: e.clientX, y: e.clientY, v: view, moved: alt };
+      panned.current = false;
       return;
     }
     if (e.button) return;
@@ -335,14 +338,17 @@ export default function ShadeDraw({ cc, stage, onResult, stored, storedView, onV
     const d = drag.current;
     if (!d) return;
     if (d.kind === "pan") {
+      if (!e.buttons) { drag.current = null; return; } // the release got lost (menu, window edge): forget that old drag
       const dx = e.clientX - d.x;
       const dy = e.clientY - d.y;
       if (!d.moved) {
         if (Math.hypot(dx, dy) < DRAG_PX) return;
         d.moved = true;
+        panned.current = true;
         e.currentTarget.setPointerCapture(e.pointerId);
       }
-      const k = d.v.w / svg.current.getBoundingClientRect().width;
+      const r = svg.current.getBoundingClientRect(); // fitted inside the box: the tighter side sets the scale
+      const k = Math.max(d.v.w / r.width, (d.v.w * proj.H) / W / r.height);
       setView(clampView({ ...d.v, x: d.v.x - dx * k, y: d.v.y - dy * k }, proj.H));
       return;
     }

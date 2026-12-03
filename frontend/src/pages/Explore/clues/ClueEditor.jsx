@@ -123,6 +123,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
   const [chkEl, setChkEl] = useState(null); // slot next to "Show category names" where Draw puts its own checkbox
   const [incoming, setIncoming] = useState(prefill?.image ?? null); // a staged image to hand to ClueImage
   const [imageGone, setImageGone] = useState(false);
+  const [noRegion, setNoRegion] = useState(false); // import: the photo was dropped, so the second (region) box is gone too
   const [mediaErr, setMediaErr] = useState(prefill?.mediaError ?? "");
   const [mediaBusy, setMediaBusy] = useState(false);
   const [stagedKind] = useState(() => ({ media: initialMedia(clue).kind, area: initialArea(clue).kind }));
@@ -147,7 +148,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
 
   const mainKind = media.kind ?? (img.has ? "image" : null); // what the media slot is showing now
   const isImage = mainKind === "image";
-  const importRegion = !clue && prefill?.scope === "reg" && !!prefill?.mediaText; // import: the region slot is there from the start, not after the photo loads
+  const importRegion = !clue && prefill?.scope === "reg" && !!prefill?.mediaText && !noRegion && tab !== "draw" && (!mainKind || isImage); // import: the region slot is there from the start, not after the photo loads
   const showArea = scope === "reg" && (isImage || importRegion); // a photo needs a region; an SVG/CSV/geometry is its own
   const drawing = scope === "reg" && tab === "draw";
   const phoneOverlays = drawing && !isImage && general === "Phone Numbers"; // each category can list overlays (phone number map clues)
@@ -340,6 +341,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
   const removeMedia = () => {
     setIncoming(null);
     setImageGone(true);
+    setNoRegion(true);
     setMedia(area.kind ? { kind: area.kind, upload: area.upload } : { kind: null, upload: null });
     setArea({ kind: null, upload: null });
   };
@@ -378,11 +380,11 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
       ? ["image", ...GEOM_FIELDS, "svg", "csv"].filter((k) => clue[k] && !used.has(k)) : [];
     return {
         scope, info, tags: [location, general], deck, blur: isImage && blur,
-      max_height: isImage || drawing ? maxH : null,
+      max_height: isImage || scope === "reg" ? maxH : null, // a regional clue keeps its height whatever is imported
       show_names: isImage || showNames,
       prefix_colors: namedAreas && prefixColors,
       overlays: phoneOverlays ? overlays : {},
-      view: drawing || showArea ? view : null,
+      view: scope === "reg" ? view : null, // ...and its lock
       frequency: num(rating.frequency), ease: num(rating.ease), reliability: num(rating.reliability),
       source: source.trim(),
       relations,

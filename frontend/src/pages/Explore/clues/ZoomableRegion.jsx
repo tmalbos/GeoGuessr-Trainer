@@ -14,6 +14,19 @@ if (typeof document !== "undefined") {
   document.addEventListener("wheel", (e) => { if (!e.defaultPrevented) lastScroll = performance.now(); }, { passive: true });
 }
 
+// Keeps a zoom window ({ k, kh, fx, fy }) inside the locked window, or inside the map when nothing is locked.
+// The locked window is the containment box: neither the wheel nor a drag can bring the view outside it.
+function contain(z, lock) {
+  const lk = lock?.k ?? 1;
+  const lkh = lock?.kh ?? lk;
+  const fit = (v, c, l, k) => {
+    const mid = Math.min(1 - 0.5 / l, Math.max(0.5 / l, c)); // the lock window is itself kept inside the map
+    const room = Math.max(0, 0.5 / l - 0.5 / k); // how far the centre may move while the window stays inside it
+    return Math.min(mid + room, Math.max(mid - room, v));
+  };
+  return { ...z, fx: fit(z.fx, lock?.fx ?? 0.5, lk, z.k), fy: fit(z.fy, lock?.fy ?? 0.5, lkh, z.kh ?? z.k) };
+}
+
 /** RegionPreview with mouse-wheel zoom and drag-to-pan (once zoomed in). Same props as RegionPreview.
  *  The wheel zooms around the cursor, but only when the page has not scrolled for BLOCK_MS: while the user is
  *  scrolling down the list, a map passing under the cursor never grabs the wheel. At the minimum / maximum zoom
@@ -76,13 +89,13 @@ export default function ZoomableRegion({ initial, lock, ...props }) {
         next.fy = lockRef.current?.fy ?? 0.5;
       }
       lastZoom.current = performance.now();
-      flushSync(() => setZoom(next)); // drawn right away, so the next wheel event reads an up-to-date map
+      flushSync(() => setZoom(contain(next, lockRef.current))); // drawn right away, so the next wheel event reads an up-to-date map
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
   return <div className="cl-zoomwrap" ref={box}>
-    <RegionPreview {...props} zoom={zoom} onZoom={setZoom} pan={pan} />
+    <RegionPreview {...props} zoom={zoom} onZoom={(z) => setZoom(contain(z, lock))} pan={pan} />
   </div>;
 }
