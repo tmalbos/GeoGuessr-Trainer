@@ -16,8 +16,13 @@ const loadBase = (cc) => {
   return cache.get(k);
 };
 
-// Regional stains are painted in the colour picked in Settings (default: red).
-const loadStainColor = () => api("/settings").then((s) => s.stain_color || "#c8283a").catch(() => "#c8283a");
+// Regional stains are painted in the colour picked in Settings (default: red). Asked once, then shared by every map.
+let stainLoad = null;
+export const refreshStainColor = () => {
+  stainLoad = api("/settings").then((s) => s.stain_color || "#c8283a").catch(() => "#c8283a");
+  return stainLoad;
+};
+const loadStainColor = () => stainLoad ?? refreshStainColor();
 const lighten = (hex, k) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) + (255 - parseInt(hex.slice(i, i + 2), 16)) * k).toString(16).padStart(2, "0")).join("")}`;
 
 // A layer may carry `shades` (one number per geometry, 0 = the main tone, higher = rarer = lighter).

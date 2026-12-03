@@ -14,7 +14,9 @@ import pyarrow.parquet as pq
 from PIL import Image
 
 from src.explore.country_clues.clues import CLUES_DIR, _load, _yaml_path
+from src.explore.country_clues.edit_mode.endpoints import clue_geo
 from src.explore.country_clues.projection_rules import projection_for
+from src.explore.country_clues.regional_map_overlay import recolour
 from src.shared import prefs
 
 FILE_KINDS = ("image", "svg", "overlay", "polygons", "lines", "points")
@@ -93,6 +95,33 @@ def clue_index(cc: str) -> list[dict]:
     return out
 
 
+def _geo_files(c: dict) -> dict[str, str]:
+    """The geometry files the card draws: for a prefix-coloured clue, the map of the depth it opens on."""
+    levels = {int(d): n for d, n in (c.get("levels") or {}).items()}
+    depth = c.get("depth") if c.get("depth") in levels else min(levels, default=None)
+    out = {}
+    for kind in ("polygons", "lines", "points"):
+        if c.get(kind):
+            out[kind] = levels[depth] if kind == "polygons" and levels else c[kind]
+    return out
+
+
+def _embed(cc: str, c: dict, color: str) -> None:
+    """What the card would otherwise fetch on its own, so one batch holds everything it needs."""
+    if c.get("overlay") and not c.get("view") and _geo_files(c):
+        p = CLUES_DIR / cc / c["overlay"]
+        if p.is_file():
+            svg = recolour(p.read_text(encoding="utf-8"), color)
+            c["overlay_svg"] = svg if 'class="ov-pin"' in svg else ""
+            return
+    geo = {}
+    for kind, name in _geo_files(c).items():
+        with contextlib.suppress(Exception):
+            geo[kind] = clue_geo(cc, name)
+    if geo:
+        c["geo"] = geo
+
+
 def load_clues(cc: str, scope: str | None = None, ids: list[str] | None = None) -> list[dict]:
     items = _items(cc)
     if scope:
@@ -117,6 +146,7 @@ def load_clues(cc: str, scope: str | None = None, ids: list[str] | None = None) 
                 names = set(pq.read_schema(CLUES_DIR / cc / c["polygons"]).names)
                 c["drawn"] = {"name", "color"} <= names
                 c["shaded"] = "drawn" in names  # made with the shade draw tool (photo clues)
+        _embed(cc, c, color)
         rev = _rev(cc, c, color)
         if rev:
             c["rev"] = rev

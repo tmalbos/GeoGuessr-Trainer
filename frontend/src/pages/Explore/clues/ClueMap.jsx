@@ -47,12 +47,13 @@ export default function ClueMap({ cc, clue, align, onArea, selected }) {
 
   useEffect(() => {
     let off = false;
-    setMap(null); setGeo({}); setErr("");
+    setMap(null); setGeo(clue.geo ?? {}); setErr("");
     if (overlay) return () => { off = true; };
     if (!hasGeo) loadCountryMap(cc).then((d) => !off && setMap(d)).catch((e) => !off && setErr(e.message));
     for (const k of kinds) {
       const file = fileOf(k);
       if (k === "polygons") loaded.current = file;
+      if (clue.geo?.[k]) continue;
       fetch(`/api/clues/${cc}/geo/${file}${clue.rev ? `?v=${clue.rev}` : ""}`)
         .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${file}: HTTP ${r.status}`))))
         .then((g) => !off && setGeo((p) => ({ ...p, [k]: g })))
@@ -75,8 +76,8 @@ export default function ClueMap({ cc, clue, align, onArea, selected }) {
   }, [depth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    setOvSvg("");
-    if (!overlay) return undefined;
+    setOvSvg(clue.overlay_svg ?? "");
+    if (!overlay || clue.overlay_svg !== undefined) return undefined;
     let off = false;
     fetch(fileUrl(cc, overlay, clue.rev)).then((r) => r.text()).then((t) => !off && setOvSvg(t)).catch(() => {});
     return () => { off = true; };
