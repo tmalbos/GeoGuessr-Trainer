@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errorText } from "../lib/api.js";
 import { useToast } from "./Toast.jsx";
 
-// Same rule as acronym() in src/shared/decks.py: first letter of each word.
+// Same rule as acronym() in src/explore/country_clues/decks.py: first letter of each word.
 const acronym = (n) => (n.match(/[\p{L}\p{N}_]+/gu) ?? []).map((w) => w[0]).join("").toUpperCase() || "X";
 
 /** Settings card: the decks (groups) clues can belong to. Changes are saved as they are made. */

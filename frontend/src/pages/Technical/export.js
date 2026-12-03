@@ -1,4 +1,4 @@
-import { bboxOf, fitProjection, shadeFactor, shapes } from "../Explore/clues/geoDraw.js";
+import { bboxOf, fitProjection, shadeFactor, shapes } from "../Explore/country/map/geoDraw.js";
 
 export function download(blob, name) {
   const a = document.createElement("a");

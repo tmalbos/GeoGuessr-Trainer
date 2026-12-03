@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.js";
 import { num, time, tone } from "../../lib/format.js";
-import { AreaInfo } from "../Explore/clues/ClueCard.jsx";
-import ClueMap from "../Explore/clues/ClueMap.jsx";
-import { useCountries } from "../Explore/clues/countries.js";
-import fileUrl from "../Explore/clues/fileUrl.js";
-import RichText from "../Explore/clues/richText.jsx";
+import { AreaInfo } from "../Explore/country/ClueCard.jsx";
+import ClueMap from "../Explore/country/map/ClueMap.jsx";
+import { useCountries } from "../Explore/country/countries.js";
+import { fileUrl } from "../Explore/country/url.js";
+import RichText from "../Explore/country/richText.jsx";
 import GradeIcon from "./GradeIcon.jsx";
 import RoundMap from "./RoundMap.jsx";
 import StageBars from "./StageBars.jsx";

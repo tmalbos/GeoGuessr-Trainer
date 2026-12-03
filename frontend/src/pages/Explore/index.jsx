@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { getOrigin, navigate } from "../../lib/router.js";
-import Country from "./Country.jsx";
+import Country from "./country/Country.jsx";
 import { loadWorld } from "./geo.js";
 import WorldMap from "./WorldMap.jsx";
 import "./explore.css";

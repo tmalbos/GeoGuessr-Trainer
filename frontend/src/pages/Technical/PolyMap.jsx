@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { TILE, createMapEngine, fx, fy } from "../../lib/googleMap.js";
 import { attribution } from "../../lib/mapProviders.js";
-import { shadeFactor } from "../Explore/clues/geoDraw.js";
+import { shadeFactor } from "../Explore/country/map/geoDraw.js";
 
 // Polygons, lines + places drawn on one canvas, redrawn on every frame of the shared map engine (lib/googleMap.js).
 

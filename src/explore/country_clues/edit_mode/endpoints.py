@@ -1,6 +1,6 @@
-"""endpoints.py — The routes that write a clue: stage an upload, add, edit, delete, reorder, depth, medal
-preview, the geometry read the editor needs while drawing, the country base (outline + borders) and the
-"Draw" region editor (units, fill, build).
+"""endpoints.py — The routes that write a clue: stage an upload, add, edit, delete, reorder, depth,
+the score / rating / category preview, the geometry read the editor needs while drawing, the country base
+(outline + borders) and the "Draw" region editor (units, fill, build).
 
 The read routes live in src/explore/country_clues/endpoints.py.
 """
@@ -52,6 +52,7 @@ from src.explore.country_clues.clues import (
     _write_overlay,
     base,
 )
+from src.explore.country_clues.edit_mode.auto_fillers.ratings import auto_ratings, stats_from_files
 from src.explore.country_clues.edit_mode.auto_fillers.tags import GENERAL_TAGS, LOCATION_TAGS
 from src.explore.country_clues.edit_mode.draw.canvas import (
     Item,
@@ -123,6 +124,10 @@ def _stage(
     except Exception as e:
         _discard(token)
         raise HTTPException(422, f"Could not read {filename}: {e}") from e
+    # Sidecar so the save / preview paths know the original name and the region stats of this upload.
+    (STAGING / f"{token}.meta.json").write_text(
+        json.dumps({"name": filename, "stats": info.get("stats")}), encoding="utf-8"
+    )
     return {"token": token, "name": filename, **info}
 
 
@@ -263,6 +268,11 @@ def _validate(b: ClueBody, have: set[str] | frozenset[str] = frozenset()) -> tup
     return loc[0], gen[0]
 
 
+def _filled(sent: int | None, guessed: str) -> int | None:
+    """The rating the client sent, else the guessed one ("" -> None)."""
+    return sent if sent is not None else (int(guessed) if guessed else None)
+
+
 def _clean_source(b: ClueBody) -> str | None:
     """The source link, or None when empty. Only http(s) links are accepted."""
     url = b.source.strip()
@@ -319,6 +329,18 @@ def clue_geo(cc: str, name: str):
 def add_clue(cc: str, body: ClueBody, request: Request):
     cc = _cc(cc)
     location, general = _validate(body)
+    stats, from_mapmaking = stats_from_files(body.files)
+    auto = auto_ratings(
+        scope=body.scope,
+        info=body.info,
+        general=general,
+        relations=body.relations,
+        stats=stats,
+        from_mapmaking=from_mapmaking,
+    )
+    frequency = _filled(body.frequency, auto["frequency"])
+    ease = _filled(body.ease, auto["ease"])
+    reliability = _filled(body.reliability, auto["reliability"])
     source = _clean_source(body)
     rels, notes = _relations_of(body, cc)
     folder = CLUES_DIR / cc
@@ -346,9 +368,9 @@ def add_clue(cc: str, body: ClueBody, request: Request):
                 "scope": body.scope,
                 "info": body.info.strip(),
                 "tags": [location, general],
-                "frequency": body.frequency,
-                "ease": body.ease,
-                "reliability": body.reliability,
+                "frequency": frequency,
+                "ease": ease,
+                "reliability": reliability,
                 "blur": True if body.blur else None,
                 "max_height": body.max_height,
                 "source": source,

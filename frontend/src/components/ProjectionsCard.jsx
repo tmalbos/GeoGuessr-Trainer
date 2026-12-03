@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../lib/api.js";
-import { PROJECTIONS } from "../pages/Explore/clues/projections.js";
+import { PROJECTIONS } from "../pages/Explore/country/map/projections.js";
 import { loadWorld } from "../pages/Explore/geo.js";
 import { useToast } from "./Toast.jsx";
 

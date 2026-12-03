@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
-import ClueTransfer from "../../components/ClueTransfer.jsx";
+import ClueTransfer from "./ClueTransfer.jsx";
 import { clueCountriesCached, loadClueCountries } from "./clueCountries.js";
 import { COVERAGE_LABELS, coverageCached, loadCoverage } from "./coverage.js";
 import { loadWorld } from "./geo.js";

@@ -3,7 +3,7 @@ import ErrorBox from "../../components/ErrorBox.jsx";
 import Flag from "../../components/Flag.jsx";
 import { api, errorText } from "../../lib/api.js";
 import { loadWorld } from "../Explore/geo.js";
-import { alignedProjection, bboxOf, fitProjection, shapes } from "../Explore/clues/geoDraw.js";
+import { alignedProjection, bboxOf, fitProjection, shapes } from "../Explore/country/map/geoDraw.js";
 import { download, toGeoJSON } from "./export.js";
 import FileDropPanel from "./FileDropPanel.jsx";
 import "./technical.css";
