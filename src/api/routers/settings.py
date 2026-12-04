@@ -20,6 +20,10 @@ from src.sync.user_identity import DEFAULT_USER_ID
 router = APIRouter()
 
 
+def _decks_out() -> list[dict]:
+    return [{"name": d, "acronym": deck_store.acronym(d)} for d in deck_store.load()]
+
+
 class CookieBody(BaseModel):
     cookie: str
 
@@ -67,7 +71,7 @@ async def get_settings():
         "stain_color": str(prefs.load().get("stain_color") or "#c8283a"),
         "draw_level_shortcuts": prefs.load().get("draw_level_shortcuts")
         or [f"Alt+{i}" for i in range(1, 6)],
-        "decks": deck_store.load(),
+        "decks": _decks_out(),
         "country_projections": projection_rules.load(),
     }
 
@@ -125,7 +129,7 @@ async def put_decks(body: DecksBody):
     if not names:
         raise HTTPException(422, "Keep at least one deck")
     prefs.update(decks=names)
-    return {"decks": deck_store.load()}
+    return {"decks": _decks_out()}
 
 
 @router.put("/settings/projections")

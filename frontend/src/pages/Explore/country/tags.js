@@ -1,33 +1,11 @@
 import { createElement as h } from "react";
 
-// Keep in sync with LOCATION_TAGS / GENERAL_TAGS in src/explore/country_clues/edit_mode/auto_fillers/tags.py.
-export const LOCATION_TAGS = ["Urban", "Rural", "Anywhere"];
-export const GENERAL_TAGS = [
-  "Architecture", "Phone Numbers", "Postal Codes", "Landscape", "Vegetation",
-  "Infrastructure", "Vehicle", "License Plate", "Flags", "Roads", "Subdivision Names",
-  "Cities", "Agriculture", "Soil", "Brand", "Language", "Script", "Road Sign",
-  "Electricity Pole", "Bollard", "National Parks", "Biome", "Religion",
-  "Animals", "Google Car", "Copyright", "Camera Generation", "Camera", "Coverage",
-];
-
 // [field, label, what 1 means, what 10 means]
 export const RATINGS = [
   ["frequency", "Frequency", "rare", "common"],
   ["ease", "Ease", "hard", "easy"],
   ["reliability", "Reliability", "shaky", "solid"],
 ];
-
-// Picking a category pre-fills "where it applies" with this (until the user picks one themselves).
-export const DEFAULT_LOCATION = {
-  "Architecture": "Urban", "Phone Numbers": "Urban", "Postal Codes": "Urban", "Landscape": "Anywhere",
-  "Vegetation": "Rural", "Infrastructure": "Anywhere", "Vehicle": "Anywhere", "License Plate": "Anywhere",
-  "Flags": "Urban", "Roads": "Anywhere", "Subdivision Names": "Anywhere", "Cities": "Anywhere",
-  "Agriculture": "Rural", "Soil": "Rural", "Brand": "Urban", "Language": "Anywhere", "Script": "Anywhere",
-  "Road Sign": "Anywhere", "Electricity Pole": "Anywhere", "Bollard": "Rural", "National Parks": "Rural",
-  "Biome": "Anywhere", "Religion": "Urban",
-  "Animals": "Rural", "Google Car": "Anywhere", "Copyright": "Anywhere", "Camera Generation": "Anywhere",
-  "Camera": "Anywhere", "Coverage": "Anywhere",
-};
 
 // ── Custom, slightly cartoonish icons (plain SVG elements, no JSX so this stays a .js file) ──
 const el = (tag, props) => h(tag, props);

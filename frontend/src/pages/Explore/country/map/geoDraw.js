@@ -1,8 +1,8 @@
 // Turns GeoJSON (lon/lat) into SVG path data. No dependencies.
+import { SHADE_FACTORS } from "../../../../lib/meta.js";
+
 /** How strong a shade is drawn: fixed per shade (0 = the main tone ... 3 = the lightest), never relative to the other
- *  shades a clue has. Shade = how rare that part of a region is: higher = rarer = lighter. Multiply by the base opacity.
- *  Keep equal to SHADE_FACTORS in src/explore/country_clues/regional_map_overlay.py. */
-const SHADE_FACTORS = [1, 0.6, 0.3, 0.1];
+ *  shades a clue has. Shade = how rare that part of a region is: higher = rarer = lighter. Multiply by the base opacity. */
 export const shadeFactor = (shade) => SHADE_FACTORS[Math.max(0, Math.min(SHADE_FACTORS.length - 1, Math.round(shade) || 0))];
 
 function walk(g, fn) {

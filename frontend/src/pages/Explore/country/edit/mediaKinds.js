@@ -1,4 +1,5 @@
 // What a pasted file / path / link is, and how to turn a Street View link into a picture.
+import { PHOTO_ASPECT } from "../../../../lib/meta.js";
 
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|bmp|avif|tiff?)$/i;
 const GEO_EXT = /\.(geojson|json|topojson|gpkg|zip|parquet|kml|shp)$/i;
@@ -29,11 +30,10 @@ export const isPathLike = (t) => /^("?)([a-zA-Z]:[\\/]|\/|\\\\)/.test(String(t).
 
 const NUM = String.raw`-?\d+(?:\.\d+)?`;
 const num = (v) => (v == null || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
-const ASPECT = 16 / 9; // keep equal to PHOTO_ASPECT in src/geo/map_providers.py
 const PANO_ID = /^[A-Za-z0-9_-]{10,200}$/;
 
 // Google Maps URLs carry a HORIZONTAL fov; /api/streetview/photo wants the vertical one.
-const verticalFov = (h) => (2 * Math.atan(Math.tan((h * Math.PI) / 360) / ASPECT) * 180) / Math.PI;
+const verticalFov = (h) => (2 * Math.atan(Math.tan((h * Math.PI) / 360) / PHOTO_ASPECT) * 180) / Math.PI;
 
 /** A Google Maps / Street View link -> { lat, lng, heading, pitch, fov } (fov vertical, may be null).
  *  Returns { short: true } for the shortened maps.app.goo.gl links, whose coordinates are not in the URL

@@ -15,6 +15,7 @@ from PIL import Image
 
 from src.explore.country_clues.clues import CLUES_DIR, _load, _yaml_path
 from src.explore.country_clues.edit_mode.endpoints import clue_geo
+from src.explore.country_clues.edit_mode.uploads.csvs import csv_levels
 from src.explore.country_clues.projection_rules import projection_for
 from src.explore.country_clues.regional_map_overlay import recolour
 from src.shared import prefs
@@ -139,6 +140,7 @@ def load_clues(cc: str, scope: str | None = None, ids: list[str] | None = None) 
             p = CLUES_DIR / cc / c["csv"]
             if p.is_file():
                 c["csv_rows"] = list(csv.reader(io.StringIO(p.read_text(encoding="utf-8"))))
+                c["csv_levels"] = csv_levels(c["csv_rows"])
         if c.get(
             "polygons"
         ):  # drawn areas (name + color columns): the editor opens them straight in Draw

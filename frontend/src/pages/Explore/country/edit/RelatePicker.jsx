@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import Flag from "../../../../components/Flag.jsx";
 import { api, errorText } from "../../../../lib/api.js";
 import { useCountries } from "../countries.js";
-import { REL_TYPES, sameRel } from "../relations.js";
+import { REL_TYPES } from "../../../../lib/meta.js";
+import { REL_LABEL, sameRel } from "../relations.js";
 import "../relations.css";
 
 const trunc = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);
@@ -61,7 +62,7 @@ export default function RelatePicker({ cc, clueId, tags, taken, onPick, onClose 
     <div className="rp" role="dialog" aria-modal="true" aria-label="Relate clue">
       <h3>Relate this clue</h3>
       <div className="tabs" role="group" aria-label="Relation type">
-        {REL_TYPES.map(([k, l]) => <button key={k} type="button" className={type === k ? "on" : ""} aria-pressed={type === k} onClick={() => pickType(k)}>{l}</button>)}
+        {REL_TYPES.map((k) => <button key={k} type="button" className={type === k ? "on" : ""} aria-pressed={type === k} onClick={() => pickType(k)}>{REL_LABEL[k] ?? k}</button>)}
       </div>
       {err && <p className="err">{err}</p>}
 

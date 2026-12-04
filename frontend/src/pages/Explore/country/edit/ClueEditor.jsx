@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ConfirmDialog from "../../../../components/ConfirmDialog.jsx";
 import { api, errorText } from "../../../../lib/api.js";
 import AreaPicker from "./AreaPicker.jsx";
@@ -8,14 +8,14 @@ import DrawMap from "./draw/DrawMap.jsx";
 import { Preview } from "./FilePicker.jsx";
 import RelatePicker from "./RelatePicker.jsx";
 import RichEditor from "./RichEditor.jsx";
-import { MAPMAKING_FILE, autoRatings } from "./autoRatings.js";
-import { guessCategory } from "./autoTags.js";
 import { useCountries } from "../countries.js";
 import { useDrawBusy } from "./draw/drawBusy.js";
 import { URL_OK, fileUrl } from "../url.js";
 import { discardStaged } from "./imageTools.js";
-import { NOTE_TYPES, REL_LABEL, sameRel } from "../relations.js";
-import { DEFAULT_LOCATION, GENERAL_TAGS, LOCATION_TAGS, RATINGS } from "../tags.js";
+import { NOTE_TYPES } from "../../../../lib/meta.js";
+import { REL_LABEL, sameRel } from "../relations.js";
+import { DEFAULT_LOCATION, GENERAL_TAGS, LOCATION_TAGS } from "../../../../lib/meta.js";
+import { RATINGS } from "../tags.js";
 import { RelationChips, RelationNotes } from "./fields/Relations.jsx";
 import Ratings from "./fields/Ratings.jsx";
 import Source from "./fields/Source.jsx";
@@ -39,9 +39,9 @@ const LinkIcon = () => <svg {...ico}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0
  *  The top part has the same layout as the clue card (image left; tags, text and sentences right);
  *  everything else sits below it. The region of a regional photo is drawn ON the photo (like the card),
  *  by AreaPicker, through a portal into the map box ClueImage renders.
- *  Ratings: on a NEW clue (created or imported) they are filled automatically (see autoRatings.js) and follow the text,
- *  the relations and the region until the user sets that rating by hand (× on a rating gives it back to the automation).
- *  Each rating is independent. Editing an existing clue never touches its ratings. */
+ *  Ratings: on a NEW clue (created or imported) the server fills them (from the preview response) and they follow the
+ *  text, the relations and the region until the user sets that rating by hand (× on a rating gives it back to the
+ *  automation). Each rating is independent. Editing an existing clue never touches its ratings. */
 export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, onSkip, skipTo }) {
   const { nameOf } = useCountries();
   const drawBusy = useDrawBusy(); // a drawing is still being built: saving now would lose its last changes
@@ -65,7 +65,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
     api("/settings").then((s) => {
       if (off) return;
       setDecks(s.decks ?? []);
-      setDeck((d) => d || s.last_deck || s.decks?.[0] || "");
+      setDeck((d) => d || s.last_deck || s.decks?.[0]?.name || "");
       setProjection(s.country_projections?.[cc.toUpperCase()] ?? "flat");
     }).catch(() => {});
     return () => { off = true; };
@@ -85,7 +85,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
   const [source, setSource] = useState(clue?.source ?? prefill?.source ?? "");
   const [relations, setRelations] = useState(clue?.relations ?? []);
   const [notes, setNotes] = useState(clue?.relation_notes ?? {});
-  const [medal, setMedal] = useState(clue?.medal ? { medal: clue.medal, score: clue.score } : null); // what the card would show
+  const [live, setLive] = useState(null); // last /preview response: score, medal, ratings, guessed category
   const [picking, setPicking] = useState(false);
   const [others, setOthers] = useState({}); // cc -> that country's clues, only to describe the relation chips
   const [saving, setSaving] = useState(false);
@@ -117,20 +117,16 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
     : null;
 
   // ── automatic ratings (new clues only) ──
-  // The region's numbers come from the geometry the server staged (polygons, shades, separate pieces, spread).
-  const regionUp = scope === "reg" ? (showArea ? area.upload : mainKind === "geometry" ? media.upload : null) : null;
-  const auto = useMemo(() => autoRatings({
-    scope, info, relations, stats: regionUp?.stats ?? null, fromMapmaking: regionUp?.name === MAPMAKING_FILE, general,
-  }), [scope, info, relations, regionUp, general]);
+  // The server grades the clue from its text, relations and staged region; the ratings set by hand win.
   useEffect(() => {
-    if (clue) return;
+    if (clue || !live) return;
     setRating((r) => {
       const next = { ...r };
       let changed = false;
-      for (const [k] of RATINGS) if (!manual[k] && next[k] !== auto[k]) { next[k] = auto[k]; changed = true; }
+      for (const [k] of RATINGS) if (!manual[k] && next[k] !== live.ratings[k]) { next[k] = live.ratings[k]; changed = true; }
       return changed ? next : r;
     });
-  }, [auto, manual, clue]);
+  }, [live, manual, clue]);
   const setRatingByHand = (k, v) => {
     setRating((r) => ({ ...r, [k]: v }));
     // Setting a value takes the rating over; clearing it (×) hands it back to the automation (new clues only).
@@ -194,17 +190,32 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
     setLocation(t.find((x) => LOCATION_TAGS.includes(x)) ?? "");
     setGeneral(t.find((x) => GENERAL_TAGS.includes(x)) ?? "");
   }, [relations, others]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Until the user picks a category, guess it (and where it applies) from the text.
+  // Until the user picks a category, take it (and where it applies) from the server's guess.
   useEffect(() => {
+    if (!live) return;
     if (clue || grouped || (general && !genAuto)) return;
-    const g = guessCategory(info) ?? "";
+    const g = live.category ?? "";
     if (g === general) return;
     setGeneral(g);
     setGenAuto(!!g);
     if (!locTouched) setLocation(g ? DEFAULT_LOCATION[g] ?? "Anywhere" : "");
-  }, [info, grouped]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [live, grouped]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mediaChanged = mainKind !== storedMedia, areaChanged = (showArea ? area.kind : null) !== storedArea;
+
+  // Files of a kind the clue no longer uses are deleted with it. Shared by the save payload and the preview.
+  const removedKinds = (upload) => {
+    if (!(clue && (mediaChanged || areaChanged))) return [];
+    const used = new Set(Object.keys(upload));
+    if (isImage) used.add("image");
+    if (!isImage && mainKind === "svg") used.add("svg");
+    if (showArea && area.kind === "svg") used.add("svg");
+    if (!isImage && mainKind === "csv") used.add("csv");
+    if (showArea && area.kind === "csv") used.add("csv");
+    if (!isImage && mainKind === "geometry") used.add(media.upload?.kind ?? geoKindOf(clue) ?? "");
+    if (showArea && area.kind === "geometry") used.add(area.upload?.kind ?? geoKindOf(clue) ?? "");
+    return ["image", ...GEOM_FIELDS, "svg", "csv"].filter((k) => clue[k] && !used.has(k));
+  };
 
   const problems = [];
   if (!info.trim()) problems.push("Write what the clue teaches.");
@@ -222,17 +233,7 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
     if (imageToken) upload.image = imageToken;
     const put = (u) => { if (u?.token) upload[u.kind] = u.token; };
     put(showArea ? area.upload : media.upload);
-    // Files of a kind the clue no longer uses are deleted with it.
-    const used = new Set(Object.keys(upload));
-    if (isImage) used.add("image");
-    if (!isImage && mainKind === "svg") used.add("svg");
-    if (showArea && area.kind === "svg") used.add("svg");
-    if (!isImage && mainKind === "csv") used.add("csv");
-    if (showArea && area.kind === "csv") used.add("csv");
-    if (!isImage && mainKind === "geometry") used.add(media.upload?.kind ?? geoKindOf(clue) ?? "");
-    if (showArea && area.kind === "geometry") used.add(area.upload?.kind ?? geoKindOf(clue) ?? "");
-    const remove = clue && (mediaChanged || areaChanged)
-      ? ["image", ...GEOM_FIELDS, "svg", "csv"].filter((k) => clue[k] && !used.has(k)) : [];
+    const remove = removedKinds(upload);
     return {
         scope, info, tags: [location, general], deck, blur: isImage && blur,
       max_height: isImage || scope === "reg" ? maxH : null, // a regional clue keeps its height whatever is imported
@@ -240,7 +241,9 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
       prefix_colors: namedAreas && prefixColors,
       overlays: phoneOverlays ? overlays : {},
       view: scope === "reg" ? view : null, // ...and its lock
-      frequency: num(rating.frequency), ease: num(rating.ease), reliability: num(rating.reliability),
+      frequency: manual.frequency ? num(rating.frequency) : null,
+      ease: manual.ease ? num(rating.ease) : null,
+      reliability: manual.reliability ? num(rating.reliability) : null,
       source: source.trim(),
       relations,
       relation_notes: Object.fromEntries(NOTE_TYPES.filter(present).map((t) => [t, note(t)])),
@@ -249,17 +252,33 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
     };
   };
 
-  // The score and medal the clue would get if it were saved now; the editor follows every change.
-  const medalKey = JSON.stringify([scope, info, general, location, rating, relations, mainKind, media.upload?.token ?? "", area.kind, area.upload?.token ?? ""]);
+  // What the preview needs: only the inputs the score and the ratings read. Hand-set ratings only.
+  const previewBody = () => {
+    const hand = (k) => (manual[k] && rating[k] ? Number(rating[k]) : null);
+    const staged = showArea ? area.upload : media.upload;
+    const files = staged?.token && staged.kind !== "image" ? { [staged.kind]: staged.token } : {};
+    return {
+      clue_id: clue?.id ?? null,
+      scope, info, general,
+      frequency: hand("frequency"), ease: hand("ease"), reliability: hand("reliability"),
+      relations,
+      files,
+      remove: removedKinds(files),
+    };
+  };
+
+  // The score, medal, ratings and guessed category the clue would get if it were saved now: 400 ms after the last
+  // change, so one request instead of one per keystroke, and none while the form sits still.
+  const previewKey = JSON.stringify([scope, info, general, location, relations, mainKind, media.upload?.token ?? "", area.kind, area.upload?.token ?? "",
+    RATINGS.map(([k]) => (manual[k] ? rating[k] : null))]);
   useEffect(() => {
-    if (!general || !location) { setMedal(null); return undefined; }
     let off = false;
     const t = setTimeout(() => {
-      api(`/clues/${cc}/medal`, { method: "POST", body: { ...payload(null), clue_id: clue?.id ?? null } })
-        .then((r) => !off && setMedal(r.medal ? r : null)).catch(() => {});
+      api(`/clues/${cc}/preview`, { method: "POST", body: previewBody() })
+        .then((r) => !off && setLive(r)).catch(() => {});
     }, 400);
     return () => { off = true; clearTimeout(t); };
-  }, [medalKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [previewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = async () => {
     setSaving(true); setErr("");
@@ -272,6 +291,10 @@ export default function ClueEditor({ cc, name, clue, prefill, onClose, onSaved, 
   };
 
   // Same badges as the card. The warning / info ones follow the relations by themselves.
+  // The medal shows once both tags are set; an existing clue keeps its stored one until the first preview response.
+  const medal = !(general && location) ? null
+    : live ? (live.medal ? { medal: live.medal, score: live.score } : null)
+      : clue?.medal ? { medal: clue.medal, score: clue.score } : null;
   const badges = <div className="clue-badges ed-badges">
     {medal && <img className="cb-img medal" src={`/medals/${medal.medal}.png`} alt={`${medal.medal} medal`}
       title={`${medal.medal[0].toUpperCase()}${medal.medal.slice(1)} medal · ${medal.score}/10`} />}

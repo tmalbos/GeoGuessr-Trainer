@@ -13,6 +13,7 @@ from src.explore.country_clues.clues import (
     _summary,
 )
 from src.explore.country_clues.clues_loader import clue_index, load_clues
+from src.explore.country_clues.meta import payload as meta_payload
 from src.explore.country_clues.regional_map_overlay import recolour
 from src.explore.country_clues.subcontinents import SUBCONTINENTS
 from src.shared import prefs
@@ -21,6 +22,12 @@ router = APIRouter()
 
 
 # ── clues ──────────────────────────────────────────────────────────────────
+
+
+@router.get("/clues/meta")
+def clues_meta():
+    """Tag tables, relation kinds and the drawing constants the frontend would otherwise copy."""
+    return meta_payload()
 
 
 @router.get("/clues/summary")

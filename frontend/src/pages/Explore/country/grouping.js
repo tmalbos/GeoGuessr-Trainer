@@ -1,4 +1,5 @@
-import { CATEGORY_ICONS, GENERAL_TAGS, LOCATION_TAGS } from "./tags.js";
+import { GENERAL_TAGS, LOCATION_TAGS } from "../../../lib/meta.js";
+import { CATEGORY_ICONS } from "./tags.js";
 
 export const catOf = (c) => c.tags.find((t) => GENERAL_TAGS.includes(t));
 export const locOf = (c) => c.tags.find((t) => LOCATION_TAGS.includes(t));

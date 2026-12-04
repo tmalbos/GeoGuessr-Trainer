@@ -2,6 +2,9 @@
 // A name may list overlay areas with "/" (41/42): each part is read on its own.
 // Depth = how many characters of the names are looked at. A depth only counts when it tells apart more areas than
 // the one before, so a filler start shared by every name (0xx) never gives a depth of its own.
+// The depths and colours below are this page's copy of the rule in src/explore/country_clues/prefix_groups.py
+// (depth_options, and the colours build_levels writes). Kept here on purpose: the draw editor recolours while the
+// user types names, and a round trip per keystroke is not worth it. Keep the two in step.
 
 const parts = (name) => String(name ?? "").split("/").map((a) => a.replace(/[^\p{L}\p{N}]/gu, "").toUpperCase()).filter(Boolean);
 const prefixes = (name, d) => [...new Set(parts(name).map((p) => p.slice(0, d)))];

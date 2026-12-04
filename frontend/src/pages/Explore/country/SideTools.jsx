@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { LocationIcon } from "./tagUi.jsx";
-import { CATEGORY_ICONS, LOCATION_TAGS, tagHue } from "./tags.js";
+import { LOCATION_TAGS } from "../../../lib/meta.js";
+import { CATEGORY_ICONS, tagHue } from "./tags.js";
 
 const Funnel = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
   strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z" /></svg>;

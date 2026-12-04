@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "../../../../../lib/api.js";
 import { DEFAULT_DRAW_LEVEL_SHORTCUTS, sameShortcut } from "../../../../../lib/shortcut.js";
 import { bboxOf, shapes } from "../../map/geoDraw.js";
+import { LAND_COLOR } from "../../../../../lib/meta.js";
 import { discardStaged } from "../imageTools.js";
 import { markKnown, newGid, reuseGeometry, sendItems, swallowContextMenu, wire } from "./drawItems.js";
 import { LabelLayer } from "../../map/RegionPreview.jsx";
@@ -23,7 +24,6 @@ import "./draw.css";
 const DRAG_PX = 4;
 const MIN_H = 120; // smallest map height the handle can set (px)
 const DEFAULT_H = 336; // height the card gives a map when none is set (keep equal to the .cl-svg max-height in clues.css)
-const PALE = "#f6f4e4"; // keep equal to PALE in src/explore/country_clues/edit_mode/draw/canvas.py
 
 const ico = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
 const TOOLS = [
@@ -157,7 +157,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
         setImages(Object.fromEntries(extras.map((x, i) => [at.get(g.names[i]), x]).filter(([, x]) => x.startsWith("data:image/"))));
         setLooks(Object.fromEntries(g.names.map((n, i) => [at.get(n), { blur: !!g.extra_blurs?.[i], maxH: g.extra_heights?.[i] || null }])));
         setOvl(Object.fromEntries(names.map((n, slot) => [slot, storedOverlays?.[n] ?? []])));
-        setColored(g.colors.some((c) => c.toLowerCase() !== PALE));
+        setColored(g.colors.some((c) => c.toLowerCase() !== LAND_COLOR));
       })
       .catch((e) => !off && setErr(errorText(e)));
     return () => { off = true; };
@@ -225,7 +225,7 @@ export default function DrawMap({ cc, stage, onResult, trailing, optionsEl, show
   }, [projection]); // eslint-disable-line react-hooks/exhaustive-deps
   const landD = useMemo(() => (proj ? shapes(base, proj.fwd, 3).polys : ""), [proj, base]);
   const unitPaths = useMemo(() => (proj && units ? units.map((u) => ({ id: u.id, name: u.name, d: shapes(u.geometry, proj.fwd, 3).polys })) : []), [proj, units]);
-  const fillOf = useMemo(() => (colored ? colorOf : () => PALE), [colored, palette, slotColors]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fillOf = useMemo(() => (colored ? colorOf : () => LAND_COLOR), [colored, palette, slotColors]); // eslint-disable-line react-hooks/exhaustive-deps
   // Names on the drawn areas (the "Show category names" setting): printed where they fit, so zooming in adds more.
   const [svgBox, setSvgBox] = useState([0, 0]);
   useEffect(() => {

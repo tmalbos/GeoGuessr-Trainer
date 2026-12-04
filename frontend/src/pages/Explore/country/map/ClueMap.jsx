@@ -9,19 +9,6 @@ import "./overlay.css";
 const GEO_KINDS = ["polygons", "lines", "points"];
 const norm = (s) => s.trim().toLowerCase();
 
-// CSV row = GroupName, Level1, Level2, ... Only Level1 is filled -> the whole region applies ("full").
-// Deeper levels filled -> only part of the region applies ("part", lighter).
-function csvLevels(rows) {
-  const m = new Map();
-  for (const r of rows.slice(1)) {
-    const name = norm(r[1] ?? "");
-    if (!name) continue;
-    if (!r.slice(2).some((c) => c.trim())) m.set(name, "full");
-    else if (m.get(name) !== "full") m.set(name, "part");
-  }
-  return m;
-}
-
 // The country with the areas a clue applies to painted on it.
 // - Saved geometry clues carry `clue.overlay`: a transparent picture of the region already drawn on its country
 //   (made by the server when the clue is saved). It is just an <img>: nothing to download or draw.
@@ -121,7 +108,7 @@ export default function ClueMap({ cc, clue, align, onArea, selected }) {
   }
 
   if (!map) return <p className="muted">Loading map…</p>;
-  const levels = clue.csv_rows ? csvLevels(clue.csv_rows) : new Map();
+  const levels = new Map(Object.entries(clue.csv_levels ?? {}));
   const pad = 8;
   return <svg className="cl-svg" viewBox={`${-pad} ${-pad} ${map.w + pad * 2} ${map.h + pad * 2}`} role="img"
     preserveAspectRatio={align === "right" ? "xMaxYMid meet" : undefined}

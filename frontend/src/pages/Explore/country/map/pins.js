@@ -1,3 +1,5 @@
+import { NEAR_UNITS } from "../../../../lib/meta.js";
+
 // A layer may carry `shades` (one number per geometry, 0 = the main tone, higher = rarer = lighter).
 // Returns [[shade, geometry collection]], lightest first so the stronger tones sit on top.
 export const tiers = (g) => {
@@ -40,9 +42,8 @@ export const centre = (g, project) => {
 };
 export const isSmall = (g, total, project) => g?.type === "Polygon" && total > 0 && polyArea(g, project) / total <= MAX_PIN_SHARE;
 
-// A small polygon within NEAR_UNITS of a bigger one is drawn as a normal shape, not a pin (keep equal to NEAR_UNITS in src/explore/country_clues/regional_map_overlay.py).
+// A small polygon within NEAR_UNITS of a bigger one is drawn as a normal shape, not a pin.
 // Distance = gap between bounding boxes. `small` = indices of the small polygons in `geoms`; returns the ones that stay pins.
-const NEAR_UNITS = 40;
 export const boxOf = (g, project) => {
   const p = g.coordinates[0].map(project);
   const xs = p.map((c) => c[0]);

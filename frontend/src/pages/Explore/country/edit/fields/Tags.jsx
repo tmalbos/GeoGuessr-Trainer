@@ -1,4 +1,5 @@
-import { CATEGORY_ICONS, GENERAL_TAGS, LOCATION_TAGS, tagHue } from "../../tags.js";
+import { GENERAL_TAGS, LOCATION_TAGS } from "../../../../../lib/meta.js";
+import { CATEGORY_ICONS, tagHue } from "../../tags.js";
 import { LocationIcon } from "../../tagUi.jsx";
 
 const ico = { width: 16, height: 16, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };

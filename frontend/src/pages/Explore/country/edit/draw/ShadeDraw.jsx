@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, errorText } from "../../../../../lib/api.js";
 import { DEFAULT_DRAW_LEVEL_SHORTCUTS, sameShortcut } from "../../../../../lib/shortcut.js";
 import { bboxOf, shadeFactor, shapes } from "../../map/geoDraw.js";
+import { MAX_SHADE } from "../../../../../lib/meta.js";
 import { discardStaged } from "../imageTools.js";
 import { markKnown, newGid, sendItems, swallowContextMenu, wire } from "./drawItems.js";
 import PaintedLayer, { Units } from "./PaintedLayer.jsx";
@@ -13,7 +14,6 @@ import LockBox, { lockView } from "./LockBox.jsx";
 import "./draw.css";
 
 const DRAG_PX = 4;
-const SHADES = 4; // keep equal to MAX_SHADE + 1 in src/explore/country_clues/edit_mode/uploads/geospatial_files.py
 const DEFAULT_COLOR = "#c8283a";
 
 const ico = { width: 19, height: 19, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true };
@@ -58,6 +58,7 @@ export default function ShadeDraw({ cc, stage, onResult, stored, storedView, onV
   stageRef.current = stage;
   const resultRef = useRef(onResult);
   resultRef.current = onResult;
+  const SHADES = MAX_SHADE + 1;
 
   useEffect(() => {
     let off = false;

@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, errorText } from "../lib/api.js";
-import { PROJECTIONS } from "../pages/Explore/country/map/projections.js";
+import { PROJECTION_KINDS } from "../lib/meta.js";
+import { PROJECTION_LABELS } from "../pages/Explore/country/map/projections.js";
 import { loadWorld } from "../pages/Explore/geo.js";
 import { useToast } from "./Toast.jsx";
-
-const LABEL = Object.fromEntries(PROJECTIONS);
 
 /** Settings card: Country -> map projection rules. Countries without a rule use Standard.
  *  Saving a changed rule redraws that country's saved regional maps (and resets their locked zoom). */
@@ -13,7 +12,7 @@ export default function ProjectionsCard() {
   const [rules, setRules] = useState(null);
   const [world, setWorld] = useState(null);
   const [code, setCode] = useState("");
-  const [kind, setKind] = useState(PROJECTIONS[1][0]);
+  const [kind, setKind] = useState(PROJECTION_KINDS[1] ?? "flat");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -50,7 +49,7 @@ export default function ProjectionsCard() {
       Changing a rule redraws that country's saved maps and moves their locked zoom to match.</p>
     {rules && Object.entries(rules).sort().map(([cc, k]) => <div key={cc} style={{ display: "flex", alignItems: "center", gap: 10, margin: "6px 0" }}>
       <span style={{ flex: 1 }}>{nameOf(cc)}</span>
-      <span className="chip" style={{ "--h": 215 }}>{LABEL[k] ?? k}</span>
+      <span className="chip" style={{ "--h": 215 }}>{PROJECTION_LABELS[k] ?? k}</span>
       <button type="button" className="link-btn" disabled={busy} onClick={() => remove(cc)}>Remove</button>
     </div>)}
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 10 }}>
@@ -59,7 +58,7 @@ export default function ProjectionsCard() {
         {countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
       </select>
       <select aria-label="Projection" value={kind} onChange={(e) => setKind(e.target.value)}>
-        {PROJECTIONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        {PROJECTION_KINDS.map((k) => <option key={k} value={k}>{PROJECTION_LABELS[k] ?? k}</option>)}
       </select>
       <button type="button" className="btn" disabled={!rules || !code || busy} onClick={add}>{busy ? "Saving…" : "Add"}</button>
     </div>

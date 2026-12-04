@@ -1,11 +1,5 @@
-// Relations between clues. Keep the types in sync with RelationIn in src/explore/country_clues/edit_mode/endpoints.py.
-export const REL_TYPES = [
-  ["same_as", "Same as"],
-  ["similar_to", "Similar to"],
-  ["group", "Group"],
-];
-export const REL_LABEL = Object.fromEntries(REL_TYPES);
-export const NOTE_TYPES = ["same_as", "similar_to"]; // the ones that carry a sentence
+// Relations between clues.
+export const REL_LABEL = { same_as: "Same as", similar_to: "Similar to", group: "Group" };
 
 export const VERBS = ["has", "uses"];
 const PLURAL = { has: "have", uses: "use" };

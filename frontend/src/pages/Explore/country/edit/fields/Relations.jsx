@@ -1,6 +1,7 @@
 import Flag from "../../../../../components/Flag.jsx";
 import { fileUrl } from "../../url.js";
-import { NOTE_TYPES, REL_LABEL, VERBS, joinNames, uniq, verbFor } from "../../relations.js";
+import { NOTE_TYPES } from "../../../../../lib/meta.js";
+import { REL_LABEL, VERBS, joinNames, uniq, verbFor } from "../../relations.js";
 
 const trunc = (s, n) => (s.length > n ? `${s.slice(0, n)}…` : s);
 

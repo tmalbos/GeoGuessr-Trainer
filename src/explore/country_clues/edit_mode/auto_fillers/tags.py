@@ -1,6 +1,6 @@
-"""tags.py — The clue tag tables: the one source for the backend, kept in sync with the frontend's tags.js."""
+"""tags.py — The clue tag tables: the one source for the backend and the frontend."""
 
-# Keep in sync with frontend/src/pages/Explore/clues/tags.js.
+# Served to the frontend by GET /clues/meta; it reads them from there.
 LOCATION_TAGS = ["Urban", "Rural", "Anywhere"]
 GENERAL_TAGS = [
     "Architecture", "Phone Numbers", "Postal Codes", "Landscape", "Vegetation",

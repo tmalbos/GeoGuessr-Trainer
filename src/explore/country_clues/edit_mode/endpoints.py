@@ -1,11 +1,10 @@
 """endpoints.py — The routes that write a clue: stage an upload, add, edit, delete, reorder, depth,
-the score / rating / category preview, the geometry read the editor needs while drawing, the country base
+the score / medal / rating / category preview, the geometry read the editor needs while drawing, the country base
 (outline + borders) and the "Draw" region editor (units, fill, build).
 
 The read routes live in src/explore/country_clues/endpoints.py.
 """
 
-import contextlib
 import json
 import re
 import shutil
@@ -24,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from src.api.deps import get_ctx
 from src.explore.country_clues import decks as deck_store
 from src.explore.country_clues.category_images import clear_images, image_files, rehome_images
-from src.explore.country_clues.clue_relations import _relations_of, _sync_relations
+from src.explore.country_clues.clue_relations import REL_TYPES, _relations_of, _sync_relations
 from src.explore.country_clues.clues import (
     _LOCK,
     AREA_KINDS,
@@ -52,6 +51,7 @@ from src.explore.country_clues.clues import (
     _write_overlay,
     base,
 )
+from src.explore.country_clues.edit_mode.auto_fillers.category import guess_category
 from src.explore.country_clues.edit_mode.auto_fillers.ratings import auto_ratings, stats_from_files
 from src.explore.country_clues.edit_mode.auto_fillers.tags import GENERAL_TAGS, LOCATION_TAGS
 from src.explore.country_clues.edit_mode.draw.canvas import (
@@ -188,7 +188,7 @@ def discard_staged(token: str):
 
 
 class RelationIn(BaseModel):
-    type: Literal["same_as", "similar_to", "group"]
+    type: Literal[*REL_TYPES]
     cc: str
     id: str
 
@@ -450,15 +450,39 @@ def set_clue_depth(cc: str, clue_id: str, body: DepthBody):
     return {"ok": True}
 
 
-class MedalBody(ClueBody):
+class PreviewBody(BaseModel):
     clue_id: str | None = None  # the clue being edited, when there is one
+    scope: Literal["nat", "reg"]
+    info: str = ""
+    general: str = ""  # the category tag; "" while it is still unset
+    frequency: int | None = Field(None, ge=1, le=10)  # None = not set by hand
+    ease: int | None = Field(None, ge=1, le=10)
+    reliability: int | None = Field(None, ge=1, le=10)
+    relations: list[RelationIn] = []
+    files: dict[str, str] = {}  # kind -> staging token
+    remove: list[str] = []  # kinds of the clue's own files to delete
 
 
-@router.post("/clues/{cc}/medal")
-def preview_medal(cc: str, body: MedalBody, request: Request):
-    """The score and medal this clue would get if it were saved now. Nothing is kept."""
+@router.post("/clues/{cc}/preview")
+def preview_clue(cc: str, body: PreviewBody, request: Request):
+    """Everything the editor shows while it edits a clue: score, medal, ratings and guessed category.
+
+    The staged files are graded in place: nothing is copied into, or removed from, the clue folder.
+    """
     cc = _cc(cc)
     folder = CLUES_DIR / cc
+    category = body.general or guess_category(body.info)
+    stats, from_mapmaking = stats_from_files(body.files)
+    auto = auto_ratings(
+        scope=body.scope,
+        info=body.info,
+        general=category,
+        relations=body.relations,
+        stats=stats,
+        from_mapmaking=from_mapmaking,
+    )
+    sent = {"frequency": body.frequency, "ease": body.ease, "reliability": body.reliability}
+    ratings = {k: str(v) if v is not None else auto[k] for k, v in sent.items()}
     old = (
         next((c for c in _load(cc) if c.get("id") == body.clue_id), None) if body.clue_id else None
     )
@@ -468,34 +492,26 @@ def preview_medal(cc: str, body: MedalBody, request: Request):
     entry = {
         "id": body.clue_id or "preview",
         "scope": body.scope,
-        "tags": body.tags,
-        "frequency": body.frequency,
-        "ease": body.ease,
-        "reliability": body.reliability,
+        "frequency": int(ratings["frequency"]) if ratings["frequency"] else None,
+        "ease": int(ratings["ease"]) if ratings["ease"] else None,
+        "reliability": int(ratings["reliability"]) if ratings["reliability"] else None,
         "relations": [r.model_dump() for r in body.relations] or None,
         **{k: old[k] for k in KINDS if old and old.get(k) and k not in replaced},
     }
-    made_folder = not folder.exists()
-    folder.mkdir(parents=True, exist_ok=True)
-    copies: list[Path] = []
-    try:
-        for kind, token in body.files.items():
-            if kind == "image":
-                continue
-            src = _staged_path(token, kind)
-            name = f"preview_{token}{src.suffix}"
-            shutil.copy2(src, folder / name)
-            copies.append(folder / name)
-            entry[kind] = name
-        entry = {k: v for k, v in entry.items() if v is not None}
-        _apply_medal(cc, entry, request, folder)
-    finally:
-        for p in copies:
-            p.unlink(missing_ok=True)
-        if made_folder:
-            with contextlib.suppress(OSError):
-                folder.rmdir()
-    return {"score": entry.get("score"), "medal": entry.get("medal")}
+    entry = {k: v for k, v in entry.items() if v is not None}
+    override: dict[str, Path] = {}
+    for kind, token in body.files.items():
+        if kind == "image":
+            continue
+        entry[kind] = token
+        override[token] = _staged_path(token, kind)
+    _apply_medal(cc, entry, request, folder, override)
+    return {
+        "score": entry.get("score"),
+        "medal": entry.get("medal"),
+        "ratings": ratings,
+        "category": category,
+    }
 
 
 @router.put("/clues/{cc}/{clue_id}")

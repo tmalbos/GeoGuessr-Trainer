@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import App from "./app.jsx";
 import { ToastProvider } from "./components/Toast.jsx";
 import { initMapProvider } from "./lib/mapProviders.js";
+import { loadMeta } from "./lib/meta.js";
 import { SyncProvider } from "./lib/sync.jsx";
 import "./index.css";
 import "./ui.css";
@@ -49,6 +50,8 @@ async function boot() {
     }
     root.render(<Boot message="Loading your settings…" />);
     await initMapProvider();
+    root.render(<Boot message="Loading clue settings…" />);
+    await loadMeta();
     root.render(
       <ToastProvider><SyncProvider><App /></SyncProvider></ToastProvider>,
     );

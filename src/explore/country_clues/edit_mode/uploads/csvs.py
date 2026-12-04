@@ -184,6 +184,20 @@ def read_rows(data: bytes) -> list[list[str]]:
     return rows
 
 
+def csv_levels(rows: list[list[str]]) -> dict[str, str]:
+    """GroupName -> "full" when only Level1 is filled, else "part" (a row with only Level1 wins)."""
+    out: dict[str, str] = {}
+    for r in rows[1:]:
+        name = (r[1] if len(r) > 1 else "").strip().lower()
+        if not name:
+            continue
+        if not any(c.strip() for c in r[2:]):
+            out[name] = "full"
+        elif out.get(name) != "full":
+            out[name] = "part"
+    return out
+
+
 def _match(values: np.ndarray, uniques: list[str], wanted: str) -> np.ndarray:
     """Select the units of `wanted`, or of the closest name that still coincides with it.
 
@@ -299,6 +313,7 @@ def _process_csv(data: bytes, out: Path) -> dict:
     out.write_text(buf.getvalue(), encoding="utf-8")
     return {
         "rows": rows[:200],
+        "levels": csv_levels(rows[:200]),
         "row_count": len(rows) - 1,
         "bytes_in": len(data),
         "bytes_out": out.stat().st_size,

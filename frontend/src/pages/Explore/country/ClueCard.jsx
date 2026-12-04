@@ -1,12 +1,13 @@
 import { Fragment, useEffect, useState } from "react";
 import Flag from "../../../components/Flag.jsx";
 import { api, errorText } from "../../../lib/api.js";
+import { memo } from "react";
 import AnkiExport from "./anki/AnkiExport.jsx";
 import ClueMap from "./map/ClueMap.jsx";
 import { isImageExtra } from "./map/dims.js";
 import RichText from "./richText.jsx";
 import { CategoryChip, LocationChip } from "./tagUi.jsx";
-import { GENERAL_TAGS, LOCATION_TAGS } from "./tags.js";
+import { GENERAL_TAGS, LOCATION_TAGS } from "../../../lib/meta.js";
 import { useCountries } from "./countries.js";
 import { verbFor, relsOf, uniq } from "./relations.js";
 import { fileUrl, hostOf } from "./url.js";
@@ -124,7 +125,15 @@ function RelatedMedia({ cc, ids, name, onClose }) {
 /** Drag props (edit mode): onGrab (grip drag start), onOver / onDrop (this card as a target), onRelease (drag end),
  *  dragging / over = visual states. showTags / showSource are off for clues inside a group: the group shows them once.
  *  `data-clue-id` lets the list find where each card is on screen (used to add a new clue near the scroll position). */
-export default function ClueCard({ cc, clue, editing, onDelete, onEdit, dragging, over, onGrab, onOver, onDrop, onRelease,
+export default memo(ClueCard, sameCard);
+
+function sameCard(a, b) {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((k) => (typeof a[k] === "function" && !a.editing) || Object.is(a[k], b[k]));
+}
+
+function ClueCard({ cc, clue, editing, onDelete, onEdit, dragging, over, onGrab, onOver, onDrop, onRelease,
   showTags = true, showSource = true, collapsed = false }) {
   const { nameOf } = useCountries();
   const [open, setOpen] = useState([]); // countries whose related clue is shown next to this one

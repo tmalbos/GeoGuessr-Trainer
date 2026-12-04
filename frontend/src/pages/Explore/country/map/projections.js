@@ -3,11 +3,11 @@
 //   flat     plain map, longitudes squeezed by the cosine of the middle latitude (the default)
 //   mercator like web maps (stretches towards the poles); the only one the real map can be shown behind
 //   conic    Albers equal-area cone fitted to the country's latitudes: best for wide countries far from the equator
-export const PROJECTIONS = [
-  ["flat", "Standard"],
-  ["mercator", "Mercator (like web maps)"],
-  ["conic", "Conic (wide northern countries)"],
-];
+export const PROJECTION_LABELS = {
+  flat: "Standard",
+  mercator: "Mercator (like web maps)",
+  conic: "Conic (wide northern countries)",
+};
 
 const W = 1000;
 const PAD = 6;

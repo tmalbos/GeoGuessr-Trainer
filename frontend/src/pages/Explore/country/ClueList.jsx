@@ -12,7 +12,7 @@ import EmptyCat from "./EmptyCat.jsx";
 import { catOf, groupBlocks, locMatches, sectionsOf } from "./grouping.js";
 import { usePlonkitImport } from "./import/plonkit.js";
 import { SideTools } from "./SideTools.jsx";
-import { GENERAL_TAGS, LOCATION_TAGS } from "./tags.js";
+import { GENERAL_TAGS, LOCATION_TAGS } from "../../../lib/meta.js";
 import { useReorder } from "./useReorder.js";
 import { useUndoDelete } from "./useUndoDelete.js";
 import "./clues.css";
@@ -176,7 +176,6 @@ export default function ClueList({ id, name, editing, collapsed, query }) {
     const box = el?.closest(".cp");
     if (!box) return;
     const gap = () => el.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    box.querySelectorAll('img[loading="lazy"]').forEach((i) => { i.loading = "eager"; });
     let stop = false;
     box.addEventListener("wheel", () => { stop = true; }, { once: true, passive: true });
     const t0 = performance.now();

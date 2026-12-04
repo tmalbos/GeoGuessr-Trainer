@@ -210,7 +210,7 @@ export default function AreaPicker({ cc, value, current, onChange, stage, initia
     overlayNode = <RegionPreview cc={cc} layers={[]} stains={stains} onStain={toggleStain} align="right" projection={projection} />;
   } else if (value) {
     if (value.kind === "svg") overlayNode = <img src={stagedUrl(value.token, "svg")} alt="" />;
-    else if (value.kind === "csv") overlayNode = <ClueMap cc={cc} clue={{ id: value.token, csv_rows: value.rows }} align="right" />;
+    else if (value.kind === "csv") overlayNode = <ClueMap cc={cc} clue={{ id: value.token, csv_rows: value.rows, csv_levels: value.levels }} align="right" />;
     else if (value.geojson) overlayNode = <RegionPreview cc={cc} layers={[value.geojson]} align="right" zoom={view} projection={projection} />;
   } else if (current && clue) {
     overlayNode = clue.svg ? <img src={fileUrl(cc, clue.svg, clue.rev)} alt="" /> : <ClueMap cc={cc} clue={{ ...clue, view, projection }} align="right" />;
