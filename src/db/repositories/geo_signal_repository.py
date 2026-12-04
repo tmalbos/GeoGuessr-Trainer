@@ -1,10 +1,10 @@
 """geo_signal_repository.py — Road lines and license plates per country (feeds Anki cards)."""
 
-import asyncpg
+from src.db.pool import Pool
 
 
 class GeoSignalRepository:
-    def __init__(self, pool: asyncpg.Pool) -> None:
+    def __init__(self, pool: Pool) -> None:
         self._pool = pool
 
     async def fetch_country_geo_signals(self, country_code: str) -> dict:

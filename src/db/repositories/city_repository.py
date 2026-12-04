@@ -1,8 +1,8 @@
-"""city_repository.py — City data access layer (asyncpg, $1/$2 placeholders)."""
+"""city_repository.py — City data access layer (SQLite, $1/$2 placeholders)."""
 
 from dataclasses import dataclass
 
-import asyncpg
+from src.db.pool import Pool
 
 
 @dataclass
@@ -18,14 +18,15 @@ class City:
     city_id: int = 0
 
 
-async def upsert_city(pool: asyncpg.Pool, city: City) -> None:
+async def upsert_city(pool: Pool, city: City) -> None:
     """Upsert a city on (country_code, state_id, name) conflict."""
     async with pool.acquire() as conn:
         await conn.execute(
             """
             INSERT INTO city (country_code, state_id, county, name, area_code, geometry)
             VALUES ($1, $2, $3, $4, $5, $6)
-            ON CONFLICT ON CONSTRAINT uq_city_identity DO UPDATE SET
+            ON CONFLICT (country_code, COALESCE(state_id, -1), COALESCE(county, ''), name)
+            DO UPDATE SET
                 area_code = EXCLUDED.area_code,
                 geometry  = EXCLUDED.geometry
             """,
@@ -38,7 +39,7 @@ async def upsert_city(pool: asyncpg.Pool, city: City) -> None:
         )
 
 
-async def fetch_cities_for_country(pool: asyncpg.Pool, country_code: str) -> list[City]:
+async def fetch_cities_for_country(pool: Pool, country_code: str) -> list[City]:
     """Return all cities for the given country code."""
     async with pool.acquire() as conn:
         rows = await conn.fetch(

@@ -33,13 +33,14 @@ from src.i18n.lang import load as load_lang
 from src.shared import prefs
 
 DIST = Path(__file__).parents[2] / "frontend" / "dist"
+DEFAULT_DB = Path(__file__).parents[2] / "data" / "geoguessr.db"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     load_dotenv()
     await load_lang(str(prefs.load().get("lang") or "en"))
-    app.state.ctx = AppContext(db_dsn=os.environ.get("PG_DSN", ""))
+    app.state.ctx = AppContext(db_path=os.environ.get("GEOGUESSR_DB") or str(DEFAULT_DB))
     app.state.job = None
     await app.state.ctx.init()
     yield

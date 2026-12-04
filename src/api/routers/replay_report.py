@@ -30,10 +30,10 @@ _CACHE_MAX = 50
 _QUERY = """
     SELECT r.round_number, r.score, r.distance_km, r.steps, r.time_sec,
            r.real_latitude, r.real_longitude, r.real_country_code, rc.name AS real_country,
-           r.real_state, r.real_subregion, r.real_city, r.real_area_type::text AS real_area_type,
+           r.real_state, r.real_subregion, r.real_city, r.real_area_type,
            r.guess_latitude, r.guess_longitude, r.guess_country_code, gc.name AS guess_country,
            r.guess_state, r.guess_city,
-           g.time_limit_sec, g.match_type::text AS match_type, g.move_type::text AS move_type,
+           g.time_limit_sec, g.match_type, g.move_type,
            rp.events
     FROM round r
     JOIN game g ON g.challenge_token = r.challenge_token AND g.game_id = r.game_id
@@ -52,9 +52,9 @@ _FREQ_QUERY = """
     SELECT r.real_country_code AS cc, COUNT(*) AS n
     FROM round r
     JOIN game g ON g.challenge_token = r.challenge_token AND g.game_id = r.game_id
-    WHERE g.match_type::text = $1
-      AND g.move_type::text = $2
-      AND g.time_limit_sec IS NOT DISTINCT FROM $3
+    WHERE g.match_type = $1
+      AND g.move_type = $2
+      AND g.time_limit_sec IS $3
     GROUP BY r.real_country_code
 """
 

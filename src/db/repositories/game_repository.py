@@ -3,12 +3,16 @@
 import json
 from datetime import datetime
 
-import asyncpg
+from src.db.pool import Connection, Pool
 
 # Each sort key maps to the expressions it orders by (direction is applied to each).
 _HISTORY_SORT_COLUMNS = {
     "date": ["g.played_at"],
-    "mode": ["g.match_type::text", "g.move_type::text", "g.time_limit_sec"],
+    "mode": [
+        "CASE g.match_type WHEN 'daily' THEN 0 WHEN 'challenge' THEN 1 ELSE 2 END",
+        "CASE g.move_type WHEN 'moving' THEN 0 WHEN 'no_move' THEN 1 ELSE 2 END",
+        "g.time_limit_sec",
+    ],
     "total_score": ["total_score"],
     "total_steps": ["total_steps"],
     "total_time": ["total_time_sec"],
@@ -27,7 +31,7 @@ def _parse_datetime(value: str | None) -> datetime | None:
         return None
 
 
-async def _resolve_biome(conn: asyncpg.Connection, biome_name: str) -> int | None:
+async def _resolve_biome(conn: Connection, biome_name: str) -> int | None:
     """Returns biome_id for a given biome name, or None."""
     if not biome_name:
         return None
@@ -35,9 +39,9 @@ async def _resolve_biome(conn: asyncpg.Connection, biome_name: str) -> int | Non
 
 
 class GameRepository:
-    """Wraps an asyncpg pool and exposes game/round DB operations as methods."""
+    """Wraps the SQLite pool and exposes game/round DB operations as methods."""
 
-    def __init__(self, pool: asyncpg.Pool) -> None:
+    def __init__(self, pool: Pool) -> None:
         self._pool = pool
 
     async def check_connection(self) -> bool:
@@ -78,7 +82,7 @@ class GameRepository:
                     r.real_subregion,
                     r.real_city,
                     real_b.name          AS real_biome,
-                    r.real_area_type::text AS real_area_type,
+                    r.real_area_type       AS real_area_type,
 
                     guess_c.continent    AS guess_continent,
                     guess_c.name         AS guess_country,
@@ -86,7 +90,7 @@ class GameRepository:
                     r.guess_subregion,
                     r.guess_city,
                     guess_b.name         AS guess_biome,
-                    r.guess_area_type::text AS guess_area_type
+                    r.guess_area_type      AS guess_area_type
 
                 FROM round r
                 JOIN game g
@@ -101,7 +105,7 @@ class GameRepository:
 
                 WHERE g.match_type = $1
                   AND g.move_type  = $2
-                  AND g.time_limit_sec IS NOT DISTINCT FROM $3
+                  AND g.time_limit_sec IS $3
 
                 ORDER BY g.played_at ASC, r.round_number ASC
                 """,
@@ -121,7 +125,7 @@ class GameRepository:
                 ),
                 "steps": row["steps"],
                 "time_sec": row["time_sec"],
-                "played_at": row["played_at"],
+                "played_at": datetime.fromisoformat(row["played_at"]),
                 "real_geo": {
                     "continent": row["real_continent"],
                     "country": row["real_country"],
@@ -153,7 +157,10 @@ class GameRepository:
                 FROM game g
                 JOIN round r
                     ON r.challenge_token = g.challenge_token AND r.game_id = g.game_id
-                ORDER BY g.match_type, g.move_type, g.time_limit_sec NULLS LAST
+                ORDER BY
+                    CASE g.match_type WHEN 'daily' THEN 0 WHEN 'challenge' THEN 1 ELSE 2 END,
+                    CASE g.move_type WHEN 'moving' THEN 0 WHEN 'no_move' THEN 1 ELSE 2 END,
+                    g.time_limit_sec NULLS LAST
                 """,
             )
         return [dict(r) for r in rows]
@@ -183,60 +190,36 @@ class GameRepository:
             raise ValueError(msg)
 
         direction = sort_dir.upper()
-        order_expr = ", ".join(f"{e} {direction}" for e in _HISTORY_SORT_COLUMNS[sort_by])
+        nulls = "LAST" if sort_dir == "asc" else "FIRST"  # same NULL placement Postgres had
+        order_expr = ", ".join(
+            f"{e} {direction} NULLS {nulls}" for e in _HISTORY_SORT_COLUMNS[sort_by]
+        )
         order_expr += ", g.played_at DESC, g.game_id"
 
         query = f"""
             SELECT
                 g.challenge_token,
                 g.game_id,
-                g.match_type::text AS match_type,
-                g.move_type::text  AS move_type,
+                g.match_type,
+                g.move_type,
                 g.time_limit_sec,
                 g.played_at,
                 SUM(r.score)    AS total_score,
                 SUM(r.steps)    AS total_steps,
                 SUM(r.time_sec) AS total_time_sec,
-                json_agg(
-                    json_build_object(
-                        'round_number', r.round_number,
-                        'score', r.score,
-                        'steps', r.steps,
-                        'time_sec', r.time_sec,
-                        'country_code', r.real_country_code,
-                        'country', c.name,
-                        'state', r.real_state,
-                        'subregion', r.real_subregion,
-                        'city', r.real_city,
-                        'area_type', r.real_area_type::text,
-                        'lat', r.real_latitude,
-                        'lng', r.real_longitude,
-                        'has_guess', r.guess_latitude IS NOT NULL,
-                        'guess_lat', r.guess_latitude,
-                        'guess_lng', r.guess_longitude,
-                        'guess_country_code', r.guess_country_code,
-                        'guess_country', gc.name,
-                        'guess_state', r.guess_state,
-                        'guess_subregion', r.guess_subregion,
-                        'guess_city', r.guess_city,
-                        'guess_area_type', r.guess_area_type::text
-                    ) ORDER BY r.round_number
-                ) AS rounds,
                 COUNT(*) OVER() AS total_count
             FROM game g
             JOIN round r ON r.challenge_token = g.challenge_token AND r.game_id = g.game_id
-            LEFT JOIN country c  ON c.code  = r.real_country_code
-            LEFT JOIN country gc ON gc.code = r.guess_country_code
-            WHERE ($1::text IS NULL OR g.match_type::text = $1)
-              AND ($2::text IS NULL OR g.move_type::text = $2)
+            WHERE ($1 IS NULL OR g.match_type = $1)
+              AND ($2 IS NULL OR g.move_type = $2)
               AND (
                   $3 = 'any'
                   OR ($3 = 'null'  AND g.time_limit_sec IS NULL)
                   OR ($3 = 'value' AND g.time_limit_sec = $4)
               )
-            GROUP BY g.challenge_token, g.game_id, g.match_type, g.move_type, g.time_limit_sec, g.played_at
-            HAVING ($5::int IS NULL OR SUM(r.score) >= $5)
-               AND ($6::int IS NULL OR SUM(r.score) <= $6)
+            GROUP BY g.challenge_token, g.game_id
+            HAVING ($5 IS NULL OR SUM(r.score) >= $5)
+               AND ($6 IS NULL OR SUM(r.score) <= $6)
             ORDER BY {order_expr}
             LIMIT $7 OFFSET $8
         """
@@ -253,22 +236,63 @@ class GameRepository:
                 limit,
                 offset,
             )
-
-        total = rows[0]["total_count"] if rows else 0
-        result = []
-        for row in rows:
-            d = dict(row)
-            d.pop("total_count")
-            d["rounds"] = json.loads(d["rounds"]) if isinstance(d["rounds"], str) else d["rounds"]
-            result.append(d)
-        return result, total
+            games = [dict(row) for row in rows]
+            total = games[0]["total_count"] if games else 0
+            for g in games:
+                g.pop("total_count")
+                g["rounds"] = []
+            if games:
+                keys = ", ".join(f"(${2 * i + 1}, ${2 * i + 2})" for i in range(len(games)))
+                args = [v for g in games for v in (g["challenge_token"], g["game_id"])]
+                round_rows = await conn.fetch(
+                    f"""
+                    SELECT
+                        r.challenge_token,
+                        r.game_id,
+                        r.round_number,
+                        r.score,
+                        r.steps,
+                        r.time_sec,
+                        r.real_country_code AS country_code,
+                        c.name              AS country,
+                        r.real_state        AS state,
+                        r.real_subregion    AS subregion,
+                        r.real_city         AS city,
+                        r.real_area_type    AS area_type,
+                        r.real_latitude     AS lat,
+                        r.real_longitude    AS lng,
+                        r.guess_latitude IS NOT NULL AS has_guess,
+                        r.guess_latitude    AS guess_lat,
+                        r.guess_longitude   AS guess_lng,
+                        r.guess_country_code,
+                        gc.name             AS guess_country,
+                        r.guess_state,
+                        r.guess_subregion,
+                        r.guess_city,
+                        r.guess_area_type
+                    FROM round r
+                    LEFT JOIN country c  ON c.code  = r.real_country_code
+                    LEFT JOIN country gc ON gc.code = r.guess_country_code
+                    WHERE (r.challenge_token, r.game_id) IN (VALUES {keys})
+                    ORDER BY r.round_number
+                    """,
+                    *args,
+                )
+                by_game = {(g["challenge_token"], g["game_id"]): g["rounds"] for g in games}
+                for row in round_rows:
+                    d = dict(row)
+                    key = (d.pop("challenge_token"), d.pop("game_id"))
+                    d["has_guess"] = bool(d["has_guess"])
+                    by_game[key].append(d)
+        return games, total
 
     async def fetch_saved_challenge_tokens(self, challenge_tokens: list[str]) -> set[str]:
         """Return the subset of the given challenge tokens that are already in the DB."""
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(
-                "SELECT DISTINCT challenge_token FROM game WHERE challenge_token = ANY($1)",
-                challenge_tokens,
+                "SELECT DISTINCT challenge_token FROM game "
+                "WHERE challenge_token IN (SELECT value FROM json_each($1))",
+                json.dumps(challenge_tokens),
             )
         return {row["challenge_token"] for row in rows}
 
@@ -360,7 +384,7 @@ class GameRepository:
                     await conn.execute(
                         """
                         INSERT INTO round_replay (challenge_token, game_id, round_number, events)
-                        VALUES ($1, $2, $3, $4::jsonb)
+                        VALUES ($1, $2, $3, $4)
                         ON CONFLICT (challenge_token, game_id, round_number) DO UPDATE SET
                             events = EXCLUDED.events
                         """,

@@ -42,12 +42,12 @@ async def _main_combo(db) -> dict | None:
     """
     rows = await db.fetch_rows(
         """
-        SELECT g.match_type::text AS match_type, g.move_type::text AS move_type,
+        SELECT g.match_type, g.move_type,
                g.time_limit_sec, COUNT(*) AS n
         FROM game g
-        WHERE g.match_type::text IN ('daily', 'duel')
-        GROUP BY g.match_type::text, g.move_type::text, g.time_limit_sec
-        ORDER BY SUM(COUNT(*)) OVER (PARTITION BY g.match_type::text) DESC, COUNT(*) DESC
+        WHERE g.match_type IN ('daily', 'duel')
+        GROUP BY g.match_type, g.move_type, g.time_limit_sec
+        ORDER BY SUM(COUNT(*)) OVER (PARTITION BY g.match_type) DESC, COUNT(*) DESC
         LIMIT 1
         """,
     )

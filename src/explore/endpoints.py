@@ -4,6 +4,7 @@ Explore sidebar shows for one.
 Coverage comes from data/coverage.txt (edit it by hand). Everything else is read from the country table.
 """
 
+import json
 import re
 from pathlib import Path
 
@@ -77,5 +78,5 @@ async def country_info(code: str, request: Request):
     return {
         "domain": f".{domain.upper()}" if domain else None,
         "driving_side": side if side in {"L", "R"} else None,
-        "currencies": list(row.get("currency_symbols") or []),
+        "currencies": json.loads(row.get("currency_symbols") or "[]"),
     }

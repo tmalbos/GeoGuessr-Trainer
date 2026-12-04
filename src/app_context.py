@@ -16,7 +16,7 @@ from src.geoguessr.cookie_store import load_cookie
 from src.shared import prefs
 
 if TYPE_CHECKING:
-    import asyncpg
+    from src.db.pool import Pool
 
 _GEO_DIR = Path(__file__).parents[1] / "data" / "geo"
 
@@ -28,10 +28,10 @@ class AppContext:
     heavyweight resources (DB pool and geo layer loading).
     """
 
-    def __init__(self, db_dsn: str) -> None:
-        self.db_dsn = db_dsn
+    def __init__(self, db_path: str) -> None:
+        self.db_path = db_path
 
-        self.db_pool: asyncpg.Pool | None = None
+        self.db_pool: Pool | None = None
         self._db_adapter: GameRepository | None = None
         self.geo_signal_repo: GeoSignalRepository | None = None
 
@@ -62,7 +62,7 @@ class AppContext:
 
     async def init(self) -> None:
         """Create DB pool (blocking). Kick off background geo layer loading."""
-        self.db_pool = await init_pool(dsn=self.db_dsn)
+        self.db_pool = await init_pool(self.db_path)
         self._db_adapter = GameRepository(self.db_pool)
         self.geo_signal_repo = GeoSignalRepository(self.db_pool)
         self._geodata_task = asyncio.create_task(self._startup())
