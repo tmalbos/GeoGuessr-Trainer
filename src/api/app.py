@@ -6,6 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from src.api.routers import (
     analysis,
@@ -69,3 +70,7 @@ for router_module in (
     plonkit_import,
 ):
     app.include_router(router_module.router, prefix="/api")
+
+# Built frontend (hash routing, so no fallback route is needed). Mounted last so /api wins.
+if DIST.is_dir():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="frontend")

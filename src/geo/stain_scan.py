@@ -12,6 +12,7 @@ import csv
 import io
 import math
 import operator
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -343,7 +344,7 @@ def report_zip(rows: list[dict], meta: dict) -> tuple[bytes, str]:
 
 
 def write_last_report(data: bytes, name: str = "stain_scan_last.zip") -> Path:
-    out = Path("D:/AppData/Local/Temp/opencode") / name
+    out = Path(tempfile.gettempdir()) / "geoguessr-trainer" / name
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data)
     return out
