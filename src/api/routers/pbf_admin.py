@@ -2561,11 +2561,16 @@ def _unnamed_source(ds: dict, data: dict, levels: list[int]) -> dict:
                 inside = shapely.contains_xy(area, shapely.get_x(parts), shapely.get_y(parts))
                 found = [(parts[i], int(owner[i]), None) for i in np.flatnonzero(inside).tolist()]
             else:
-                for i in tree.query(area, predicate="intersects").tolist():
+                cand = tree.query(area, predicate="intersects")
+                whole = np.asarray(shapely.contains(area, geoms[cand]), dtype=bool)
+                for i, full in zip(cand.tolist(), whole.tolist(), strict=True):
                     g = geoms[i]
                     if g.area <= 0:
                         continue
-                    share = _safe(shapely.intersection, g, area).area / g.area
+                    share = 1.0
+                    if not full:  # only the part of the unnamed area around this polygon is cut (a big one is very slow)
+                        local = shapely.clip_by_rect(area, *g.bounds)
+                        share = _safe(shapely.intersection, g, local).area / g.area
                     if share >= MOSTLY_INSIDE:
                         found.append((g, i, round(share, 3)))
             for g, i, share in found:
