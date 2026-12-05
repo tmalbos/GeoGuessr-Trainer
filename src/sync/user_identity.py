@@ -1,9 +1,13 @@
-"""user_identity.py — Which GeoGuessr account the sync pipeline reads from."""
+"""user_identity.py — Which GeoGuessr account the sync pipeline reads from.
+
+There is no default account: each user enters their own ID in Settings (saved in
+data/local_settings.json). The GEOGUESSR_USER_ID environment variable is a fallback.
+"""
 
 import os
 
-DEFAULT_USER_ID = "68daf785000ba2a268744f99"
+from src.shared import prefs
 
 
 def user_id() -> str:
-    return os.environ.get("GEOGUESSR_USER_ID") or DEFAULT_USER_ID
+    return str(prefs.load().get("user_id") or os.environ.get("GEOGUESSR_USER_ID") or "").strip()

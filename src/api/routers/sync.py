@@ -17,6 +17,7 @@ from src.geoguessr.cookie_extraction import refresh_cookie
 from src.geoguessr.cookie_store import load_cookie
 from src.shared.events import Event
 from src.sync.orchestrator import sync_from_feed
+from src.sync.user_identity import user_id
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -50,6 +51,8 @@ async def _run_sync(ctx: AppContext, job: SyncJob, match_types: set[str]) -> Non
     try:
         if not load_cookie():
             return await fail("No GeoGuessr cookie set. Add one in Settings.")
+        if not user_id():
+            return await fail("No GeoGuessr user ID set. Add it in Settings.")
 
         # if not await wait_for_anki(ctx.anki_client):
         #     return await fail("Anki is not reachable. Open Anki with AnkiConnect installed.")

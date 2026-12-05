@@ -1,7 +1,5 @@
 """settings.py — Cookie, language, GeoGuessr user id and map source."""
 
-import os
-
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -15,7 +13,7 @@ from src.geoguessr.cookie_extraction import refresh_cookie
 from src.geoguessr.cookie_store import load_cookie, save_cookie
 from src.i18n.lang import load as load_lang
 from src.shared import prefs
-from src.sync.user_identity import DEFAULT_USER_ID
+from src.sync.user_identity import user_id
 
 router = APIRouter()
 
@@ -65,7 +63,7 @@ class StainColorBody(BaseModel):
 async def get_settings():
     return {
         "lang": str(prefs.load().get("lang") or "en"),
-        "user_id": os.environ.get("GEOGUESSR_USER_ID") or DEFAULT_USER_ID,
+        "user_id": user_id(),
         "cookie": bool(load_cookie()),
         "merge_shortcut": str(prefs.load().get("merge_shortcut") or "Shift+G"),
         "stain_color": str(prefs.load().get("stain_color") or "#c8283a"),
@@ -101,7 +99,7 @@ async def put_lang(body: LangBody):
 
 @router.put("/settings/user")
 async def put_user(body: UserBody):
-    os.environ["GEOGUESSR_USER_ID"] = body.user_id.strip()
+    prefs.update(user_id=body.user_id.strip() or None)
     return {"ok": True}
 
 
