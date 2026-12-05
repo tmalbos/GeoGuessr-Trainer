@@ -56,7 +56,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import FileResponse, Response
 
-from src.geo import osmium_tool, topojson_writer
+from src.geo import mapshaper_tool, osmium_tool, topojson_writer
 
 log = logging.getLogger(
     "uvicorn.error"
@@ -2137,6 +2137,7 @@ def _export_names(props: list[dict]) -> list[str]:
 
 MAX_ADM = 5  # no country has more official levels than this
 _NAME_PREFIX = "SUBDIVISION_NAME_"
+CLEAN_GAP_M2 = 400_000  # keep equal to CLEAN_GAP_M2 in scripts/convert_geo.py
 
 
 def _layer_of(ds: dict, data: dict, spec) -> dict | None:
@@ -2233,8 +2234,25 @@ def _import_parent(ds: dict, raw: bytes, filename: str) -> dict:
     return {"id": imp_id, "name": filename, "count": len(names), "field": own}
 
 
+def _clean_shapes(shapes: np.ndarray) -> np.ndarray:
+    """Mapshaper's -clean over the polygons of ONE level, as scripts/convert_geo.py does to every country:
+    gaps under CLEAN_GAP_M2 are closed and overlaps resolved. Same rows, same order.
+    """
+    try:
+        return mapshaper_tool.clean(shapes, CLEAN_GAP_M2)
+    except (mapshaper_tool.MapshaperMissingError, mapshaper_tool.MapshaperError) as e:
+        raise HTTPException(422, str(e)) from e
+
+
 def _export(
-    ds: dict, data: dict, levels: list[int], simplify: int, name: str, adm: int, parents: list
+    ds: dict,
+    data: dict,
+    levels: list[int],
+    simplify: int,
+    name: str,
+    adm: int,
+    parents: list,
+    clean: bool,
 ) -> tuple[Path, str]:
     chosen = [lv for lv in levels if lv in data["by_level"]]
     if not chosen:
@@ -2251,7 +2269,8 @@ def _export(
     shapes = []
     for lv in chosen:
         item = _current(data, lv)
-        shapes.append(_simplified(data, lv, simplify))
+        shape = _simplified(data, lv, simplify)
+        shapes.append(_clean_shapes(shape) if clean else shape)
         names = _export_names(item["props"])
         up = _parent_fields(item["geoms"], adm, layers)
         for p, label, coarser in zip(item["props"], names, up, strict=True):
@@ -2339,6 +2358,7 @@ class ExportBody(ExtractBody):
     name: str = Field("", max_length=80)  # file name, without extension
     adm: int = Field(1, ge=0, le=MAX_ADM)  # the ADM number of what is exported
     parents: list[ParentSpec] = Field(default_factory=list, max_length=MAX_ADM)
+    clean: bool = True  # mapshaper -clean over each level (see _clean_shapes)
 
 
 def _levels(values: list[int]) -> list[int]:
@@ -2610,6 +2630,228 @@ async def unnamed_source_pbf(body: ExtractBody):
     return await run_in_threadpool(_unnamed_source, ds, data, _levels(body.levels))
 
 
+def _expand_gap(part, owners: dict[int, object]) -> dict[int, object]:
+    """Split an unnamed `part` between the polygons that touch it (`owners`: {id: polygon}) with the bounded Voronoi
+    of src/maps/voronoi.py (seeds sampled in the gap, each one belongs to the closest owner). Returns {id: its share}.
+    That code works in drawing units, so it runs on a copy of the gap scaled to about 1000 units across, with its
+    outline simplified (the shares are cut to the real gap at the end), which keeps it fast on coastlines.
+    """
+    if len(owners) == 1:
+        return {next(iter(owners)): part}
+    from shapely.affinity import affine_transform
+
+    from src.maps.voronoi import union_geoms, voronoi_cells_in_boundary
+
+    x0, y0, x1, y1 = part.bounds
+    kx = max(math.cos(math.radians((y0 + y1) / 2)), 1e-6)
+    k = 1000 / max((x1 - x0) * kx, y1 - y0, 1e-9)
+    fwd = [kx * k, 0, 0, k, -x0 * kx * k, -y0 * k]
+    back = [1 / (kx * k), 0, 0, 1 / k, x0, y0]
+    pad = max(x1 - x0, y1 - y0)  # only the part of an owner near the gap matters for "closest"
+    ids = list(owners)
+    near = np.empty(len(ids), dtype=object)
+    near[:] = [
+        affine_transform(
+            shapely.clip_by_rect(owners[i], x0 - pad, y0 - pad, x1 + pad, y1 + pad), fwd
+        )
+        for i in ids
+    ]
+    tree = shapely.STRtree(near)
+    cells: dict[int, list] = {i: [] for i in ids}
+    for p in shapely.get_parts(affine_transform(part, fwd)):
+        if p.geom_type != "Polygon" or p.area <= 0:
+            continue
+        w, s, e, n = p.bounds
+        step = max(math.sqrt(p.area / 100), math.sqrt((e - w) * (n - s) / 20000))
+        gx, gy = np.meshgrid(np.arange(w, e + step, step), np.arange(s, n + step, step))
+        gx, gy = gx.ravel(), gy.ravel()
+        inside = shapely.contains_xy(p, gx, gy)
+        xy = (
+            np.column_stack([gx[inside], gy[inside]])
+            if inside.any()
+            else np.array([p.representative_point().coords[0]])
+        )
+        owner = np.atleast_1d(tree.nearest(shapely.points(xy))).tolist()
+        if len(set(owner)) == 1:
+            cells[ids[owner[0]]].append(p)
+            continue
+        wide = shapely.buffer(
+            shapely.simplify(p, 0.5), 1.0, join_style="mitre"
+        )  # covers the real outline
+        seeds = [tuple(q) for q in xy.tolist()]
+        for cell, o in zip(voronoi_cells_in_boundary(seeds, wide), owner, strict=True):
+            if cell is not None and not cell.is_empty:
+                cells[ids[o]].append(cell)
+    out = {}
+    for i, cs in cells.items():
+        if cs:
+            g = _polys(
+                _safe(
+                    shapely.intersection,
+                    affine_transform(union_geoms(cs) if len(cs) > 1 else cs[0], back),
+                    part,
+                )
+            )
+            if g is not None:
+                out[i] = g
+    return out
+
+
+def _apply_source(ds: dict, data: dict, levels: list[int]) -> list[int]:
+    """Move the imported polygons into the real polygons of each level, in the place of its "Unnamed" ones.
+    They are cut to the unnamed land, so they never overlap anything that already exists. Returns the levels that
+    changed (one undo snapshot each).
+    """
+    src = ds.get("fill_source")
+    if src is None:
+        raise HTTPException(422, "Import a fill source first.")
+    if src["kind"] != "polygons":
+        raise HTTPException(422, "Only polygon files can fill the gaps for now.")
+    geoms, names = src["geoms"], src["names"]
+    tree = shapely.STRtree(geoms)
+    changed: list[int] = []
+    with _LAND:
+        for level in levels:
+            if level not in data["by_level"]:
+                continue
+            item = _current(data, level)
+            todo = [i for i, p in enumerate(item["props"]) if p.get("unnamed")]
+            if not todo:
+                continue
+            area = shapely.union_all(item["geoms"][todo])
+            shapely.prepare(area)
+            chosen: set[int] = (
+                set()
+            )  # the imported polygons that lie mostly (MOSTLY_INSIDE) inside the unnamed land
+            cand = tree.query(area, predicate="intersects")
+            whole = np.asarray(shapely.contains(area, geoms[cand]), dtype=bool)
+            for i, full in zip(cand.tolist(), whole.tolist(), strict=True):
+                g = geoms[i]
+                if g.area <= 0:
+                    continue
+                if (
+                    full
+                    or _safe(shapely.intersection, g, shapely.clip_by_rect(area, *g.bounds)).area
+                    / g.area
+                    >= MOSTLY_INSIDE
+                ):
+                    chosen.add(i)
+            out = list(item["geoms"])
+            added: dict[int, list] = {}
+            drop: set[int] = set()
+            for i in todo:
+                gap = out[i]
+                pieces: list[tuple[int, object]] = []
+                for si in sorted(chosen & set(tree.query(gap, predicate="intersects").tolist())):
+                    piece = _polys(_safe(shapely.intersection, geoms[si], gap))
+                    if piece is None or piece.area < MIN_PIECE:
+                        continue
+                    near = [q for _, q in pieces if q.intersects(piece)]
+                    if (
+                        near
+                    ):  # imported polygons that overlap each other: the first one keeps the area
+                        piece = _polys(_safe(shapely.difference, piece, shapely.union_all(near)))
+                        if piece is None or piece.area < MIN_PIECE:
+                            continue
+                    pieces.append((si, piece))
+                if not pieces:
+                    continue
+                for si, q in pieces:
+                    added.setdefault(si, []).append(q)
+                rest = _polys(
+                    _safe(shapely.difference, gap, shapely.union_all([q for _, q in pieces]))
+                )
+                if rest is None:
+                    drop.add(i)
+                else:
+                    out[i] = rest
+            if not added:
+                continue
+            _snapshot(data, level, item)
+            keep = [i for i in range(len(out)) if i not in drop]
+            props = [item["props"][i] for i in keep]
+            new = [out[i] for i in keep]
+            for si in sorted(added):
+                g = _polys(shapely.union_all(added[si]))
+                if g is not None:
+                    props.append(
+                        {
+                            "name": names[si] or f"{src['kind']} {si + 1}",
+                            "admin_level": level,
+                            "osm_id": "",
+                            "iso": "",
+                            "from_file": True,
+                        }
+                    )
+                    new.append(g)
+            arr = np.empty(len(new), dtype=object)
+            arr[:] = new
+            data["land"][level] = {"props": props, "geoms": arr}
+            _drop_preview(data, level)
+            changed.append(level)
+    return changed
+
+
+def _expand_source(data: dict, levels: list[int]) -> list[int]:
+    """Give the unnamed polygons that touch imported polygons to those polygons (see _expand_gap).
+    Returns the levels that changed (one undo snapshot each).
+    """
+    changed: list[int] = []
+    with _LAND:
+        for level in levels:
+            if level not in data["by_level"]:
+                continue
+            item = _current(data, level)
+            files = [i for i, p in enumerate(item["props"]) if p.get("from_file")]
+            todo = [i for i, p in enumerate(item["props"]) if p.get("unnamed")]
+            if not files or not todo:
+                continue
+            geoms = list(item["geoms"])
+            arr = np.empty(len(files), dtype=object)
+            arr[:] = [geoms[i] for i in files]
+            tree = shapely.STRtree(arr)
+            gain: dict[int, list] = {}
+            drop: set[int] = set()
+            for i in todo:
+                near = [
+                    files[j]
+                    for j in tree.query(geoms[i], predicate="dwithin", distance=TOUCH_TOL).tolist()
+                ]
+                if not near:
+                    continue
+                for f, g in _expand_gap(geoms[i], {f: geoms[f] for f in near}).items():
+                    gain.setdefault(f, []).append(g)
+                drop.add(i)
+            if not drop:
+                continue
+            _snapshot(data, level, item)
+            for f, gs in gain.items():
+                geoms[f] = _polys(_safe(shapely.union, geoms[f], shapely.union_all(gs))) or geoms[f]
+            keep = [i for i in range(len(geoms)) if i not in drop]
+            out = np.empty(len(keep), dtype=object)
+            out[:] = [geoms[i] for i in keep]
+            data["land"][level] = {"props": [item["props"][i] for i in keep], "geoms": out}
+            _drop_preview(data, level)
+            changed.append(level)
+    return changed
+
+
+class ApplySourceBody(CountryBody):
+    levels: list[int] = Field(default_factory=list)
+    expand: bool = False  # False: put the imported polygons in the gaps. True: give them the land left empty next to them.
+
+
+@router.post("/technical/pbf/apply-source")
+async def apply_source_pbf(body: ApplySourceBody):
+    """Put the imported polygons into the "Unnamed" polygons of the chosen levels, or expand them (Voronoi)."""
+    ds = _dataset(body.token)
+    data = await run_in_threadpool(_load, ds, body.country)
+    levels = _levels(body.levels)
+    if body.expand:
+        return {"levels": await run_in_threadpool(_expand_source, data, levels)}
+    return {"levels": await run_in_threadpool(_apply_source, ds, data, levels)}
+
+
 @router.post("/technical/pbf/undo")
 async def undo_pbf(body: CountryBody):
     data = await run_in_threadpool(_load, _dataset(body.token), body.country)
@@ -2632,7 +2874,15 @@ async def export_pbf(body: ExportBody):
     ds = _dataset(body.token)
     data = await run_in_threadpool(_load, ds, body.country)
     path, filename = await run_in_threadpool(
-        _export, ds, data, _levels(body.levels), body.simplify, body.name, body.adm, body.parents
+        _export,
+        ds,
+        data,
+        _levels(body.levels),
+        body.simplify,
+        body.name,
+        body.adm,
+        body.parents,
+        body.clean,
     )
     return FileResponse(
         path,

@@ -66,6 +66,57 @@ def require() -> Path:
     raise MapshaperMissingError(msg)
 
 
+def clean(geoms, gap_m2: float):
+    """Run mapshaper's -clean over polygons that should form a coverage (the call scripts/convert_geo.py makes):
+    gaps under `gap_m2` (m2) are closed and overlaps resolved. Returns an object array with the same rows, same order
+    (a row mapshaper drops keeps its original shape).
+    """
+    import numpy as np
+    import shapely
+    from shapely.geometry import shape
+
+    exe = require()
+    rows = np.empty(len(geoms), dtype=object)
+    rows[:] = list(geoms)
+    with tempfile.TemporaryDirectory(prefix="mapshaper-") as tmp:
+        src = Path(tmp) / "in.geojson"
+        dst = Path(tmp) / "out.geojson"
+        feats = ",".join(
+            '{"type":"Feature","properties":{"i":%d},"geometry":%s}' % (i, t)
+            for i, t in enumerate(shapely.to_geojson(rows))
+        )
+        src.write_text('{"type":"FeatureCollection","features":[' + feats + "]}", encoding="utf-8")
+        try:
+            p = subprocess.run(
+                [
+                    str(exe),
+                    str(src),
+                    "-clean",
+                    f"gap-fill-area={gap_m2}",
+                    "-o",
+                    str(dst),
+                    "format=geojson",
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError as e:
+            raise MapshaperError(f"Could not start mapshaper: {e}"[:140]) from e
+        if p.returncode != 0 or not dst.is_file():
+            tail = (p.stderr or p.stdout or "").strip().splitlines()
+            raise MapshaperError(f"mapshaper stopped: {tail[-1] if tail else 'no message'}"[:150])
+        data = json.loads(dst.read_text(encoding="utf-8"))
+    for f in data["features"]:
+        if f.get("geometry"):
+            g = shape(f["geometry"])
+            rows[int(f["properties"]["i"])] = g if g.is_valid else shapely.make_valid(g)
+    return rows
+
+
 def to_topojson(fc: dict | str, name: str) -> str:
     """A GeoJSON FeatureCollection as TopoJSON (one object called `name`), as mapshaper writes it."""
     exe = require()

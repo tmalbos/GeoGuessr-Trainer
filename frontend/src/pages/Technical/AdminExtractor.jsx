@@ -53,8 +53,7 @@ export default function AdminExtractor() {
   const [busy, setBusy] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [places, setPlaces] = useState(false);
-  const [showPts, setShowPts] = useState(false);
-  const [gapPts, setGapPts] = useState(null); // imported fill source inside "Unnamed" polygons, same level
+  const [applying, setApplying] = useState(false);
   const [srcFile, setSrcFile] = useState(null); // { name, kind, count } of the imported fill source
   const [srcLoading, setSrcLoading] = useState(false);
   const [over, setOver] = useState(false);
@@ -101,7 +100,9 @@ export default function AdminExtractor() {
     try {
       const r = await fetch(`/api/technical/pbf/fill-source?token=${ds.token}&filename=${encodeURIComponent(file.name)}`, { method: "POST", body: file });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
-      setSrcFile(await r.json()); setShowPts(true);
+      const f = await r.json();
+      setSrcFile(f);
+      if (f.kind === "polygons") await runSource(false);
     } catch (e) { setErr(e.message); } finally { setSrcLoading(false); }
   };
 
@@ -153,17 +154,23 @@ export default function AdminExtractor() {
     return last.current.fc;
   }, [ds, country, levels, pct, ver]);
 
-  // Imported fill source (points, or polygons mostly inside) that falls in an "Unnamed" polygon of the shown levels.
-  const hasUnnamed = !!fc?.features.some((f) => f.properties.unnamed);
-  useEffect(() => {
-    if (!showPts || !srcFile || !hasUnnamed || !ds || !country || !levels.length) { setGapPts(null); return undefined; }
-    let stale = false;
-    api("/technical/pbf/unnamed-source", { method: "POST", body: { token: ds.token, country, levels } })
-      .then((r) => { if (!stale) setGapPts(r); })
-      .catch((e) => { if (!stale) setErr(errorText(e)); });
-    return () => { stale = true; };
-  }, [showPts, srcFile, hasUnnamed, ds, country, levels, ver]);
-  const mapFc = useMemo(() => (gapPts && fc ? { ...fc, features: [...fc.features, ...gapPts.features] } : fc), [fc, gapPts]);
+  // Imported polygons: step false puts them in the unnamed gaps (on upload), step true expands them with Voronoi (button).
+  const runSource = async (step) => {
+    const r = await api("/technical/pbf/apply-source", { method: "POST", body: { token: ds.token, country, levels, expand: step } });
+    if (!step && !r.levels.length) setErr("No polygon of that file falls inside the unnamed gaps.");
+    for (const l of r.levels) {
+      const key = `${ds.token}|${country}|${l}|${pct}`;
+      pushUndo({ key, feats: cache.current.get(key) ?? null });
+      cache.current.delete(key);
+    }
+    setBump((n) => n + 1); setMarks([]); setPicked(null);
+    setVer((v) => v + 1);
+  };
+
+  const expandSource = async () => {
+    setApplying(true); setErr("");
+    try { await runSource(true); } catch (e) { setErr(errorText(e)); } finally { setApplying(false); }
+  };
 
   // The clicked polygon, while its level is still shown.
   const sel = picked && levels.includes(picked.admin_level) ? picked : null;
@@ -456,8 +463,8 @@ export default function AdminExtractor() {
             {!!unnamed.length && <div className="tp-row">
               <button type="button" className="btn ghost" disabled={srcLoading} onClick={() => srcPick.current?.click()}>{srcLoading ? "Reading…" : srcFile ? "Replace fill source" : "Import fill source"}</button>
               <input ref={srcPick} type="file" accept=".json,.geojson,.topojson" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; importSource(f); }} />
+              {srcFile?.kind === "polygons" && <button type="button" className="btn ghost" disabled={applying || srcLoading} onClick={expandSource}>{applying ? "Expanding…" : "Expand uploaded polygons"}</button>}
             </div>}
-            {!!unnamed.length && srcFile && <label className="tp-chk"><input type="checkbox" checked={showPts} onChange={(e) => setShowPts(e.target.checked)} />Show {srcFile.name} ({srcFile.kind}) inside unnamed polygons{showPts && gapPts ? ` (${gapPts.features.length})` : ""}</label>}
             {levels.map((l) => <div className="tp-field" key={l}>
               <label htmlFor={`fill-${l}`}>Level {l} gaps filled with</label>
               <select id={`fill-${l}`} value={fills[l] ?? ""} onChange={(e) => setFill(l, e.target.value)}>
@@ -509,7 +516,7 @@ export default function AdminExtractor() {
       {exportOpen && info && <ExportDialog ds={ds} levels={info.levels} selected={levels} onClose={() => setExportOpen(false)} onExport={exportTopo} />}
       {err && <ErrorBox message={err} />}
       {admin && (extracting || busy) && <p className="muted" role="status"><StatusIcon kind="wait" />{extracting ? "Building this country…" : "Loading… a new level is cut to the coast and its gaps are filled the first time."}</p>}
-      {admin && ds && country && <PolyMap features={mapFc} fitKey={fc ? `${ds.token}|${country}` : null} onPick={onPick} selected={sel} marked={marks} focus={focus} />}
+      {admin && ds && country && <PolyMap features={fc} fitKey={fc ? `${ds.token}|${country}` : null} onPick={onPick} selected={sel} marked={marks} focus={focus} />}
       {!admin && ds && <>
         <PolyMap features={other?.geojson?.features.length ? other.geojson : null} fitKey={other?.key} />
         <div className="tp-stats muted">

@@ -23,6 +23,7 @@ export default function ExportDialog({ ds, levels, selected, onClose, onExport }
   const [adm, setAdm] = useState(() => Math.max(0, ...selected.map((l) => suggested[l] ?? 0)));
   const [name, setName] = useState(null); // null = follow the suggestion (ADMx)
   const [simplify, setSimplify] = useState(0);
+  const [clean, setClean] = useState(true);
   const [chosen, setChosen] = useState({}); // ADM number -> "L:<osm level>" | "F:<file id>" | ""
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState(0);
@@ -66,7 +67,7 @@ export default function ExportDialog({ ds, levels, selected, onClose, onExport }
       if (v.startsWith("F:")) return { adm: k, file: v.slice(2) };
       return null;
     }).filter(Boolean);
-    try { await onExport({ name: name ?? `ADM${adm}`, adm, simplify, parents }); }
+    try { await onExport({ name: name ?? `ADM${adm}`, adm, simplify, parents, clean }); }
     catch (e) { setErr(e.message); setBusy(false); }
   };
 
@@ -86,6 +87,8 @@ export default function ExportDialog({ ds, levels, selected, onClose, onExport }
         <label htmlFor="ex-simplify">Simplification <span className="muted">{simplify ? `${simplify}%` : "Off"}</span></label>
         <input id="ex-simplify" type="range" min="0" max="100" step="1" value={simplify} onChange={(e) => setSimplify(Number(e.target.value))} />
       </div>
+
+      <label className="tp-chk"><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} />Clean small gaps and overlaps</label>
 
       <hr className="tp-divider" />
 
