@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { useI18n } from "../lib/i18n.jsx";
 
 const Ctx = createContext({ push: () => 0, dismiss: () => {} });
 let seq = 0;
@@ -6,13 +7,14 @@ let seq = 0;
 /** push(message, { kind: "info"|"ok"|"err", ms, action: { label, onClick }, onExpire }).
  *  onExpire runs when the toast times out or is closed with ×, but NOT when the action is used (e.g. Undo). */
 export function ToastProvider({ children }) {
+  const { t } = useI18n();
   const [items, setItems] = useState([]);
   const timers = useRef(new Map());
 
   const dismiss = useCallback((id) => {
     clearTimeout(timers.current.get(id));
     timers.current.delete(id);
-    setItems((l) => l.filter((t) => t.id !== id));
+    setItems((l) => l.filter((item) => item.id !== id));
   }, []);
 
   const push = useCallback((message, { kind = "info", ms = 4000, action, onExpire } = {}) => {
@@ -26,10 +28,10 @@ export function ToastProvider({ children }) {
   return <Ctx.Provider value={value}>
     {children}
     <div className="toasts" role="status" aria-live="polite">
-      {items.map((t) => <div key={t.id} className={`toast ${t.kind}`}>
-        <span>{t.message}</span>
-        {t.action && <button type="button" className="toast-act" onClick={() => { dismiss(t.id); t.action.onClick(); }}>{t.action.label}</button>}
-        <button type="button" className="toast-x" aria-label="Dismiss" onClick={() => { dismiss(t.id); t.onExpire?.(); }}>×</button>
+      {items.map((item) => <div key={item.id} className={`toast ${item.kind}`}>
+        <span>{item.message}</span>
+        {item.action && <button type="button" className="toast-act" onClick={() => { dismiss(item.id); item.action.onClick(); }}>{item.action.label}</button>}
+        <button type="button" className="toast-x" aria-label={t("common.dismiss")} onClick={() => { dismiss(item.id); item.onExpire?.(); }}>×</button>
       </div>)}
     </div>
   </Ctx.Provider>;

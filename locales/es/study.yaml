@@ -1,1 +1,64 @@
 title: Estudio
+games:
+  scripts:
+    title: Entrenador de escrituras
+    description: Leé nombres de lugares reales escritos en griego, cirílico, georgiano o árabe.
+scripts:
+  backStudy: ← Estudio
+  backScripts: ← Escrituras
+  backMenu: ← Menú
+  noTimer: Sin cronómetro
+  pickLanguage: Practicá la lectura de nombres de lugares reales. Elegí un idioma.
+  timeLimit: Tiempo límite
+  savedHint: Las sesiones cronometradas se guardan en tu historial
+  freeHint: La práctica libre no se guarda
+  saved: Guardada
+  notSaved: No guardada
+  start: Empezar a practicar
+  referenceTable: Tabla de referencia
+  history: Historial
+  noSessions: Todavía no hay sesiones cronometradas.
+  chart: "Precisión en tus últimas {n} sesiones; la más reciente, {value} por ciento"
+  bestHint: Mejor resultado con este tiempo límite
+  columns:
+    date: Fecha
+    limit: Límite
+    good: Bien
+    bad: Mal
+    skipped: Omitidas
+    accuracy: Precisión
+  reference: Referencia
+  referenceColumns:
+    letter: Letra
+    reads: Se lee
+  summary:
+    heading: Se acabó el tiempo
+    accuracy: precisión
+    newBest: ★ Nuevo récord
+    good: Bien
+    bad: Mal
+    skipped: Omitidas
+    best: "Mejor con este límite: {n} correctas"
+    saveError: "No se pudo guardar esta sesión: {error}"
+    playAgain: Jugar de nuevo
+  game:
+    correct: ✓ Correcto
+    you: Vos
+    answer: Respuesta
+    next: Siguiente
+    check: Comprobar
+    skip: Saltar
+    placeholder: Escribí la transliteración
+    transliteration: Transliteración
+    loading: Cargando lugares
+    progress: "{ok} de {total} correctas"
+    keysCheck: comprobar
+    keysMenu: menú
+  confirm:
+    title: ¿Salir de esta sesión?
+    body: Las sesiones cronometradas solo se guardan cuando termina el tiempo.
+    confirm: Salir
+    cancel: Seguir jugando
+  errors:
+    loadFailed: No se pudieron cargar los nombres de lugares. Verificá que los archivos de GeoNames estén en data/study/scripts/geonames/.
+    noPlaces: No se encontraron nombres de lugares utilizables para este idioma.

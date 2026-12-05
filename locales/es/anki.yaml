@@ -1,0 +1,53 @@
+national_question: "¿De qué país es esta pista sobre {what}?"
+national_question_generic: "¿De qué país es esta pista?"
+national_inverse: "¿Cómo es la pista sobre {what} de {country}?"
+national_inverse_generic: "¿Cómo es la pista de {country}?"
+regional_question: "¿Dónde en {country}? {info}"
+
+title: Añadir a Anki
+deck: Mazo
+highlight: Resaltar
+invert: Invertir
+question: Pregunta
+answer: Respuesta
+add: Añadir
+adding: Añadiendo…
+added: Añadido a Anki
+cancel: Cancelar
+
+not_reachable: No se puede conectar con Anki. Abre Anki con AnkiConnect instalado.
+clue_not_found: Pista no encontrada
+no_polygons: Solo se pueden enviar a Anki las pistas nacionales y las regionales con polígonos.
+no_note_type: No se encontró el tipo de nota en Anki.
+duplicate: Esta tarjeta ya está en Anki.
+
+tags:
+  architecture: arquitectura
+  phone numbers: números de teléfono
+  postal codes: códigos postales
+  landscape: paisaje
+  vegetation: vegetación
+  infrastructure: infraestructura
+  vehicle: vehículo
+  license plate: matrícula
+  flags: banderas
+  roads: carreteras
+  subdivision names: nombres de subdivisiones
+  cities: ciudades
+  agriculture: agricultura
+  soil: suelo
+  brand: marca
+  language: idioma
+  script: escritura
+  road sign: señal de tráfico
+  electricity pole: poste eléctrico
+  bollard: bolardo
+  national parks: parques nacionales
+  biome: bioma
+  religion: religión
+  animals: animales
+  google car: coche de Google
+  copyright: derechos de autor
+  camera generation: generación de cámara
+  camera: cámara
+  coverage: cobertura

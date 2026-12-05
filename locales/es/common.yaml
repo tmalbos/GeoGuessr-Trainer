@@ -13,6 +13,28 @@ nav:
 sync:
   button: Sincronizar partidas
   running: Sincronizando…
+  progress: "Sincronizando {saved} de {found}"
+  choose: Elige qué sincronizar
+  match_types: Tipos de partida que sincronizar
+  heading: Sincronizar estos
+  pick_one: Elige al menos un tipo.
+
+synced:
+  one: "Se sincronizó {count} partida nueva"
+  other: "Se sincronizaron {count} partidas nuevas"
+  up_to_date: Ya está todo al día
+
+filters:
+  game_type: Tipo de partida
+  game_mode: Modo de juego
+  time_limit: Límite de tiempo
+  all: Todos
+
+retry: Reintentar
+details: Detalles
+hide_details: Ocultar detalles
+loading: Cargando
+dismiss: Descartar
 
 errors:
   cookie_refresh: No se pudo renovar la cookie.

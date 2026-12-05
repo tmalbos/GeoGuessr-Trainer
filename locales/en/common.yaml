@@ -13,6 +13,28 @@ nav:
 sync:
   button: Sync games
   running: Syncing…
+  progress: "Syncing {saved} of {found}"
+  choose: Choose what to sync
+  match_types: Match types to sync
+  heading: Sync these
+  pick_one: Pick at least one type.
+
+synced:
+  one: "Synced {count} new game"
+  other: "Synced {count} new games"
+  up_to_date: Already up to date
+
+filters:
+  game_type: Game type
+  game_mode: Game mode
+  time_limit: Time limit
+  all: All
+
+retry: Retry
+details: Details
+hide_details: Hide details
+loading: Loading
+dismiss: Dismiss
 
 errors:
   cookie_refresh: Could not refresh the cookie.

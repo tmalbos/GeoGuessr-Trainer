@@ -2,21 +2,21 @@
 
 
 def national_card(
-    cc: str, country: str, what: str, tags: list[str], clue: dict, invert: bool
+    cc: str, country: str, tags: list[str], clue: dict, invert: bool, question: str
 ) -> dict:
     """The national card: name the country from the clue, or the clue from the country."""
     if invert:
         return {
             "tags": tags,
             "cc": cc,
-            "question": f"How is the {what} from {country}?",
+            "question": question,
             "answer": clue["info"],
             "image": None,
         }
     return {
         "tags": tags,
         "cc": cc,
-        "question": f"From which country is this {what}?",
+        "question": question,
         "answer": country,
         "image": clue.get("image"),
     }

@@ -7,6 +7,7 @@ import { SkeletonRows } from "../components/Skeleton.jsx";
 import SyncButton from "../components/SyncButton.jsx";
 import { api, errorText } from "../lib/api.js";
 import { MAX_TOTAL, resetFilters, setFilters, useAppFilters } from "../lib/filters.js";
+import { useI18n, useNamespace } from "../lib/i18n.jsx";
 import { MOVE_TYPE_LABELS, areaHue, areaLabel, num, time, tone } from "../lib/format.js";
 import { useSync, useSyncEvents } from "../lib/sync.jsx";
 import ReplayReport from "./ReplayReport/index.jsx";

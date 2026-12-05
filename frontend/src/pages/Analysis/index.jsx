@@ -4,18 +4,21 @@ import FilterBar from "../../components/FilterBar.jsx";
 import { SkeletonCard, SkeletonRows } from "../../components/Skeleton.jsx";
 import { api, errorText } from "../../lib/api.js";
 import { useAppFilters } from "../../lib/filters.js";
+import { useI18n, useNamespace } from "../../lib/i18n.jsx";
 import { useSync } from "../../lib/sync.jsx";
 import "./analysis.css";
 import Zone from "./Zone.jsx";
 
 const SORTS = {
-  weak: ["Weakest first", (a, b) => (a.score_high ?? 9999) - (b.score_high ?? 9999)],
-  strong: ["Strongest first", (a, b) => (b.score_high ?? -1) - (a.score_high ?? -1)],
-  rounds: ["Most rounds", (a, b) => b.total - a.total],
-  name: ["A–Z", (a, b) => a.name.localeCompare(b.name)],
+  weak: ["analysis.sort.weakest", (a, b) => (a.score_high ?? 9999) - (b.score_high ?? 9999)],
+  strong: ["analysis.sort.strongest", (a, b) => (b.score_high ?? -1) - (a.score_high ?? -1)],
+  rounds: ["analysis.sort.rounds", (a, b) => b.total - a.total],
+  name: ["analysis.sort.name", (a, b) => a.name.localeCompare(b.name)],
 };
 
 export default function Analysis({ seg, query }) {
+  const { t } = useI18n();
+  useNamespace("analysis");
   const { f, options, error: optError, reload: reloadOptions, ready } = useAppFilters(true);
   const { start } = useSync();
   const [levels, setLevels] = useState(null);
@@ -67,29 +70,29 @@ export default function Analysis({ seg, query }) {
   const allOpen = shown.length > 0 && shown.every((z) => open.has(z.name));
   const retry = () => { setErr(""); setAttempt((a) => a + 1); };
 
-  const head = <h2>Analysis</h2>;
+  const head = <h2>{t("analysis.title")}</h2>;
   if (optError) return <>{head}<ErrorBox message={optError} onRetry={reloadOptions} /></>;
   if (!ready) return <>{head}<SkeletonRows n={3} h={60} /></>;
-  if (!options.combos.length) return <>{head}<div className="empty"><p className="muted">No games yet.</p><button type="button" className="btn" onClick={start}>Sync games</button></div></>;
+  if (!options.combos.length) return <>{head}<div className="empty"><p className="muted">{t("analysis.empty.noGames")}</p><button type="button" className="btn" onClick={start}>{t("analysis.empty.sync")}</button></div></>;
 
   return <>{head}
     <FilterBar f={f} options={options} exact />
     {err ? <ErrorBox message={err} onRetry={retry} /> :
      !levels ? <SkeletonRows n={2} h={34} /> :
-     !levels.length ? <p className="muted">No games for this combination yet.</p> : <>
+     !levels.length ? <p className="muted">{t("analysis.empty.noCombination")}</p> : <>
        <div className="tabs">{levels.map((l) =>
          <a key={l.level} href={`#/analysis/${l.level}`} className={l.level === level ? "on" : ""}
-           title={l.level === "general" ? undefined : `${l.zones} zone${l.zones === 1 ? "" : "s"} with 10+ rounds`}>
+           title={l.level === "general" ? undefined : t(l.zones === 1 ? "analysis.tab.zonesOne" : "analysis.tab.zonesMany", { n: l.zones })}>
            {l.label}{l.level !== "general" && <span className="tab-n">{l.zones}</span>}</a>)}</div>
-       {!data ? <><SkeletonCard /><SkeletonCard /></> : !data.zones.length ? <p className="muted">No zones with 10+ rounds at this level.</p> : <>
+       {!data ? <><SkeletonCard /><SkeletonCard /></> : !data.zones.length ? <p className="muted">{t("analysis.empty.noZones")}</p> : <>
          {data.zones.length > 3 && <div className="zone-tools">
-           <input type="search" aria-label="Search zones" placeholder="Search" value={search} onChange={(e) => setSearch(e.target.value)} />
-           <select aria-label="Sort zones" value={sort} onChange={(e) => setSort(e.target.value)}>
-             {Object.entries(SORTS).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}</select>
-           <button type="button" className="btn ghost" onClick={() => setOpen(allOpen ? new Set() : new Set(shown.map((z) => z.name)))}>{allOpen ? "Collapse all" : "Expand all"}</button>
+           <input type="search" aria-label={t("analysis.zones.searchLabel")} placeholder={t("analysis.zones.searchPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
+           <select aria-label={t("analysis.zones.sortLabel")} value={sort} onChange={(e) => setSort(e.target.value)}>
+             {Object.entries(SORTS).map(([k, [label]]) => <option key={k} value={k}>{t(label)}</option>)}</select>
+           <button type="button" className="btn ghost" onClick={() => setOpen(allOpen ? new Set() : new Set(shown.map((z) => z.name)))}>{allOpen ? t("analysis.zones.collapseAll") : t("analysis.zones.expandAll")}</button>
          </div>}
          {shown.length ? shown.map((z) => <Zone key={z.name} z={z} tiers={tiers} open={open.has(z.name)} onToggle={() => toggle(z.name)} />)
-           : <p className="muted">No zone matches “{search}”.</p>}
+           : <p className="muted">{t("analysis.zones.noMatch", { q: search })}</p>}
        </>}
      </>}
   </>;

@@ -12,6 +12,8 @@ import { DEFAULT_DRAW_LEVEL_SHORTCUTS } from "../lib/shortcut.js";
 
 const MODS = ["Control", "Shift", "Alt", "Meta"];
 function ShortcutBind({ value, onChange }) {
+  const { t } = useI18n();
+  useNamespace("settings");
   const [binding, setBinding] = useState(false);
   useEffect(() => {
     if (!binding) return undefined;
@@ -29,7 +31,7 @@ function ShortcutBind({ value, onChange }) {
     return () => document.removeEventListener("keydown", onKey, true);
   }, [binding, onChange]);
   return <p style={{ margin: 0 }}>
-    <button type="button" className="btn ghost" onClick={() => setBinding((b) => !b)}>{binding ? "Press the keys… (Esc to cancel)" : value || "Not set"}</button>
+    <button type="button" className="btn ghost" onClick={() => setBinding((b) => !b)}>{binding ? t("settings.shortcuts.pressKeys") : value || t("settings.shortcuts.notSet")}</button>
   </p>;
 }
 
@@ -69,7 +71,7 @@ export default function Settings() {
       if (draft.mergeShortcut.trim() !== saved.merge_shortcut) await api("/settings/merge-shortcut", { method: "PUT", body: { shortcut: draft.mergeShortcut.trim() } });
       if (draft.drawLevels.join() !== saved.draw_level_shortcuts.join()) await api("/settings/draw-levels", { method: "PUT", body: { shortcuts: draft.drawLevels } });
       if (draft.stainColor !== saved.stain_color) await api("/settings/stain-color", { method: "PUT", body: { color: draft.stainColor } });
-      toast.push("Settings saved", { kind: "ok" });
+      toast.push(t("settings.toasts.saved"), { kind: "ok" });
       await load();
     } catch (e) {
       toast.push(errorText(e), { kind: "err", ms: 6000 });
@@ -77,51 +79,51 @@ export default function Settings() {
   };
 
   const refreshCookie = async () => {
-    try { await api("/settings/cookie/refresh", { method: "POST" }); toast.push("Cookie refreshed from your browser", { kind: "ok" }); load(); }
+    try { await api("/settings/cookie/refresh", { method: "POST" }); toast.push(t("settings.toasts.cookieRefreshed"), { kind: "ok" }); load(); }
     catch (e) { toast.push(errorText(e), { kind: "err", ms: 6000 }); }
   };
 
   return <><h2>{t("settings.title")}</h2>
-    <h3>System status</h3>
+    <h3>{t("settings.systemStatus.heading")}</h3>
     <StatusGrid />
-    <h3>Configuration</h3>
+    <h3>{t("settings.configuration.heading")}</h3>
     {loadErr ? <ErrorBox message={loadErr} onRetry={load} /> : !saved ? <div className="skel-rows"><Skeleton h={40} r={8} /><Skeleton h={40} r={8} /><Skeleton h={40} r={8} /></div> : <>
-      <label htmlFor="ck">GeoGuessr cookie (_ncfa) {saved.cookie && <span className="muted">— saved</span>}</label>
-      <input id="ck" type="password" value={draft.cookie} onChange={set("cookie")} placeholder={saved.cookie ? "Paste a new value to replace it" : "Paste cookie value"} />
-      <p><button type="button" className="btn ghost" onClick={refreshCookie}>Get it from my browser</button></p>
-      <label htmlFor="uid">GeoGuessr user ID</label>
+      <label htmlFor="ck">{t("settings.configuration.cookie.label")} {saved.cookie && <span className="muted">{t("settings.configuration.cookie.saved")}</span>}</label>
+      <input id="ck" type="password" value={draft.cookie} onChange={set("cookie")} placeholder={saved.cookie ? t("settings.configuration.cookie.placeholderNew") : t("settings.configuration.cookie.placeholder")} />
+      <p><button type="button" className="btn ghost" onClick={refreshCookie}>{t("settings.configuration.cookie.refresh")}</button></p>
+      <label htmlFor="uid">{t("settings.configuration.userId.label")}</label>
       <input id="uid" value={draft.userId} onChange={set("userId")} aria-invalid={idEmpty} />
-      {idEmpty && <p className="err">The user ID can't be empty.</p>}
-      <label htmlFor="lang">Language</label>
+      {idEmpty && <p className="err">{t("settings.configuration.userId.empty")}</p>}
+      <label htmlFor="lang">{t("settings.configuration.language.label")}</label>
       <select id="lang" value={draft.lang} onChange={set("lang")}>
-        <option value="en">English</option><option value="es">Español</option></select>
-      <label htmlFor="merge-shortcut">Merge shortcut (OSM extractor)</label>
+        <option value="en">{t("settings.configuration.language.en")}</option><option value="es">{t("settings.configuration.language.es")}</option></select>
+      <label htmlFor="merge-shortcut">{t("settings.configuration.mergeShortcut.label")}</label>
       <ShortcutBind value={draft.mergeShortcut} onChange={(v) => setDraft((d) => ({ ...d, mergeShortcut: v }))} />
-      {mergeEmpty && <p className="err">The shortcut can't be empty.</p>}
-      <label>Admin level shortcuts (draw editors)</label>
+      {mergeEmpty && <p className="err">{t("settings.configuration.mergeShortcut.empty")}</p>}
+      <label>{t("settings.configuration.adminLevels.label")}</label>
       {draft.drawLevels.map((v, i) => <div key={i} style={{ display: "flex", gap: 10, alignItems: "center" }}>
-        <span className="muted">Adm {i + 1}</span>
+        <span className="muted">{t("settings.configuration.adminLevels.item", { level: i + 1 })}</span>
         <ShortcutBind value={v} onChange={(x) => setDraft((d) => ({ ...d, drawLevels: d.drawLevels.map((y, j) => (j === i ? x : y)) }))} />
       </div>)}
-      <label htmlFor="stain-color">Regional stain colour</label>
+      <label htmlFor="stain-color">{t("settings.configuration.stainColor.label")}</label>
       <select id="stain-color" value={draft.stainColor} onChange={set("stainColor")}>
-        <option value="#c8283a">Red</option>
-        <option value="#2f6fd0">Blue</option>
-        <option value="#e8c020">Yellow</option>
-        <option value="#7b3fa0">Purple</option>
-        <option value="#1f6b3a">Dark Green</option>
-        <option value="#e0559a">Pink</option>
-        <option value="#7ac142">Light Green</option>
-        <option value="#e07820">Orange</option>
+        <option value="#c8283a">{t("settings.configuration.stainColor.red")}</option>
+        <option value="#2f6fd0">{t("settings.configuration.stainColor.blue")}</option>
+        <option value="#e8c020">{t("settings.configuration.stainColor.yellow")}</option>
+        <option value="#7b3fa0">{t("settings.configuration.stainColor.purple")}</option>
+        <option value="#1f6b3a">{t("settings.configuration.stainColor.darkGreen")}</option>
+        <option value="#e0559a">{t("settings.configuration.stainColor.pink")}</option>
+        <option value="#7ac142">{t("settings.configuration.stainColor.lightGreen")}</option>
+        <option value="#e07820">{t("settings.configuration.stainColor.orange")}</option>
       </select>
       <p style={{ display: "flex", gap: 10, marginTop: 20 }}>
         <button type="button" className="btn" disabled={!dirty || idEmpty || mergeEmpty || saving} onClick={save}>{saving ? t("settings.saving") : t("settings.save")}</button>
         {dirty && <button type="button" className="btn ghost" disabled={saving} onClick={() => setDraft({ cookie: "", userId: saved.user_id, lang: saved.lang, mergeShortcut: saved.merge_shortcut, stainColor: saved.stain_color, drawLevels: saved.draw_level_shortcuts })}>{t("settings.discard")}</button>}
       </p>
     </>}
-    <h3>Clues</h3>
+    <h3>{t("settings.clues.heading")}</h3>
     <DecksCard />
-    <h3>Maps</h3>
+    <h3>{t("settings.maps.heading")}</h3>
     <MapSourceCard />
     <ProjectionsCard />
   </>;

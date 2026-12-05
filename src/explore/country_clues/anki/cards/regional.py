@@ -23,13 +23,11 @@ def _plain(text: str) -> str:
     return " ".join(re.sub(r"\*\*|__|\*", "", s).split())
 
 
-def _regions(cc: str, clue: dict) -> tuple[dict, bool]:
+def _regions(cc: str, clue: dict, no_polygons: str) -> tuple[dict, bool]:
     """({name: lon/lat geometry}, has_names) of a regional clue with polygons."""
     name = clue.get("polygons")
     if not name:
-        raise HTTPException(
-            422, "Only national clues and regional clues with polygons can be sent to Anki."
-        )
+        raise HTTPException(422, no_polygons)
     gdf = gpd.read_parquet(CLUES_DIR / cc / name)
     geoms = shapely.make_valid(gdf.geometry.to_numpy())
     if "name" in gdf.columns:
@@ -38,9 +36,17 @@ def _regions(cc: str, clue: dict) -> tuple[dict, bool]:
     return {"Stain": shapely.union_all(geoms)}, False
 
 
-def regional_card(cc: str, country: str, tags: list[str], clue: dict, local=None) -> dict:
+def regional_card(
+    cc: str,
+    country: str,
+    tags: list[str],
+    clue: dict,
+    local,
+    question: str,
+    no_polygons: str,
+) -> dict:
     """The regional card: a map selection over the clue's polygons."""
-    regions, named = _regions(cc, clue)
+    regions, named = _regions(cc, clue, no_polygons)
     try:
         svg = overlay_regions(ensure_base_svg(cc, local, MAPS_DIR), regions)
     except (BaseMapError, ValueError) as e:
@@ -51,7 +57,7 @@ def regional_card(cc: str, country: str, tags: list[str], clue: dict, local=None
         "cc": cc,
         "reg": True,
         "multi": multi,
-        "question": f"Where in {country}: {_plain(clue['info'])}",
+        "question": question,
         "answer": "\n".join(regions) if named else country,
         "image": None,
         "svg": svg,

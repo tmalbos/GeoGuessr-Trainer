@@ -1,7 +1,7 @@
 // Loads the pre-built map files from /geo (see scripts/build_world_map.py). Each file is fetched once.
 const cache = new Map();
 
-function get(url) {
+function get(url, t) {
   if (!cache.has(url)) {
     cache.set(url, fetch(url)
       .then((r) => {
@@ -10,23 +10,24 @@ function get(url) {
       })
       .catch((e) => {
         cache.delete(url); // let the next visit retry
-        throw new Error(`Could not load ${url}. Run "python scripts/build_world_map.py" if the file is missing. (${e.message})`);
+        const message = `Could not load ${url}. Run "python scripts/build_world_map.py" if the file is missing. (${e.message})`;
+        throw new Error(t ? t("explore.geo.loadFailed", { url, message: e.message }) : message);
       }));
   }
   return cache.get(url);
 }
 
-export const loadWorld = () =>
-  get("/geo/world.json").then((w) => {
+export const loadWorld = (t) =>
+  get("/geo/world.json", t).then((w) => {
     w.byId ??= Object.fromEntries(w.countries.map((c) => [c.id, c]));
     return w;
   });
 
-export const loadCountryMap = (id) => get(`/geo/admin1/${id}.json`);
+export const loadCountryMap = (id, t) => get(`/geo/admin1/${id}.json`, t);
 
 // The national outline: all of the country's land as one shape, without its first-level subdivisions.
-export const loadCountryOutline = (id) =>
-  loadCountryMap(id).then((d) => ({
+export const loadCountryOutline = (id, t) =>
+  loadCountryMap(id, t).then((d) => ({
     name: d.name,
     w: d.w,
     h: d.h,

@@ -1,0 +1,53 @@
+national_question: "From which country is this {what}?"
+national_question_generic: "From which country is this clue?"
+national_inverse: "How is the {what} from {country}?"
+national_inverse_generic: "How is the clue from {country}?"
+regional_question: "Where in {country}: {info}"
+
+title: Add to Anki
+deck: Deck
+highlight: Highlight
+invert: Invert
+question: Question
+answer: Answer
+add: Add
+adding: Adding…
+added: Added to Anki
+cancel: Cancel
+
+not_reachable: Anki isn't reachable. Open Anki with AnkiConnect installed.
+clue_not_found: Clue not found
+no_polygons: Only national clues and regional clues with polygons can be sent to Anki.
+no_note_type: Couldn't find the note type in Anki.
+duplicate: This card is already in Anki.
+
+tags:
+  architecture: architecture
+  phone numbers: phone numbers
+  postal codes: postal codes
+  landscape: landscape
+  vegetation: vegetation
+  infrastructure: infrastructure
+  vehicle: vehicle
+  license plate: license plate
+  flags: flags
+  roads: roads
+  subdivision names: subdivision names
+  cities: cities
+  agriculture: agriculture
+  soil: soil
+  brand: brand
+  language: language
+  script: script
+  road sign: road sign
+  electricity pole: electricity pole
+  bollard: bollard
+  national parks: national parks
+  biome: biome
+  religion: religion
+  animals: animals
+  google car: Google car
+  copyright: copyright
+  camera generation: camera generation
+  camera: camera
+  coverage: coverage

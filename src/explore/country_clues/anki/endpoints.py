@@ -11,16 +11,16 @@ from starlette.concurrency import run_in_threadpool
 from src.api.deps import get_ctx
 from src.explore.country_clues.anki.anki_connect import AnkiNotRunningError
 from src.explore.country_clues.anki.cards.national import national_card
-from src.explore.country_clues.anki.cards.regional import _add_regional, regional_card
+from src.explore.country_clues.anki.cards.regional import _add_regional, _plain, regional_card
 from src.explore.country_clues.clues import CLUES_DIR, _cc, _load
 from src.explore.country_clues.edit_mode.auto_fillers.tags import GENERAL_TAGS
+from src.i18n.lang import t
 
 router = APIRouter()
 
 DECK = "GeoGuessr"
 TYPE_MODEL = "Basic (type in the answer)"
 BASIC_MODEL = "Basic"
-NOT_RUNNING = "Anki isn't reachable. Open Anki with AnkiConnect installed."
 
 
 async def _models(anki) -> dict[str, tuple[str, str, str] | None]:
@@ -68,15 +68,14 @@ async def _card(request: Request, cc: str, clue_id: str, invert: bool) -> dict:
     cc = _cc(cc)
     clue = next((c for c in _load(cc) if c.get("id") == clue_id), None)
     if clue is None:
-        raise HTTPException(404, "Clue not found")
+        raise HTTPException(404, await t("anki.clue_not_found"))
     reg = clue.get("scope") == "reg"
     row = await get_ctx(request).db_adapter.fetch_one(
         "SELECT name FROM country WHERE code = $1", cc
     )
     country = row["name"] if row else cc
-    cat = next((t for t in clue.get("tags", []) if t in GENERAL_TAGS), "clue")
-    what = cat.lower()
-    c_tag, k_tag = (re.sub(r"\s+", "_", x.strip()) for x in (country, cat))
+    cat = next((tag for tag in clue.get("tags", []) if tag in GENERAL_TAGS), "")
+    c_tag, k_tag = (re.sub(r"\s+", "_", x.strip()) for x in (country, cat or "clue"))
     tags = [
         "GeoGuessr",
         f"Country::{c_tag}::{'Regional' if reg else 'National'}::{k_tag}",
@@ -84,10 +83,23 @@ async def _card(request: Request, cc: str, clue_id: str, invert: bool) -> dict:
         f"Category::{k_tag}",
     ]
     if reg:
+        question = await t("anki.regional_question", country=country, info=_plain(clue["info"]))
         return await run_in_threadpool(
-            regional_card, cc, country, tags, clue, get_ctx(request).local_geo
+            regional_card,
+            cc,
+            country,
+            tags,
+            clue,
+            get_ctx(request).local_geo,
+            question,
+            await t("anki.no_polygons"),
         )
-    return national_card(cc, country, what, tags, clue, invert)
+    what = await t(f"anki.tags.{cat.lower()}") if cat else ""
+    kind = "national_inverse" if invert else "national_question"
+    if not what:
+        kind += "_generic"
+    question = await t(f"anki.{kind}", what=what, country=country)
+    return national_card(cc, country, tags, clue, invert, question)
 
 
 @router.get("/anki/decks")
@@ -95,7 +107,7 @@ async def anki_decks(request: Request):
     try:
         names = await get_ctx(request).anki_client.deck_names()
     except AnkiNotRunningError as e:
-        raise HTTPException(503, NOT_RUNNING) from e
+        raise HTTPException(503, await t("anki.not_reachable")) from e
     return {"decks": names if DECK in names else [DECK, *names], "default": DECK}
 
 
@@ -125,7 +137,9 @@ async def anki_export(body: ExportBody, request: Request):
             return {"ok": True}
         found = (await _models(anki))["basic" if body.invert else "type"]
         if found is None:
-            raise HTTPException(422, "Couldn't find the note type in Anki.")  # noqa: TRY301
+            raise HTTPException(  # noqa: TRY301
+                422, await t("anki.no_note_type")
+            )
         model, front_field, back_field = found
         await anki.ensure_deck(deck)
         question = (body.question or "").strip() or card["question"]
@@ -143,11 +157,11 @@ async def anki_export(body: ExportBody, request: Request):
             card["tags"],
         )
     except AnkiNotRunningError as e:
-        raise HTTPException(503, NOT_RUNNING) from e
+        raise HTTPException(503, await t("anki.not_reachable")) from e
     except HTTPException:
         raise
     except Exception as e:
         if "duplicate" in str(e).lower():
-            raise HTTPException(409, "This card is already in Anki.") from e
+            raise HTTPException(409, await t("anki.duplicate")) from e
         raise HTTPException(502, str(e)[:150]) from e
     return {"ok": True}

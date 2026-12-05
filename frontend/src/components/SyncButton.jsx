@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { useI18n } from "../lib/i18n.jsx";
 import { TYPES, useSync } from "../lib/sync.jsx";
 import "./sync-button.css";
 
 /** Split button: main part syncs, caret opens the match-type picker. Status lives in <SyncChip />. */
 export default function SyncButton() {
+  const { t } = useI18n();
   const { types, setTypes, running, start } = useSync();
   const [menu, setMenu] = useState(false);
   const box = useRef(null);
@@ -22,17 +24,17 @@ export default function SyncButton() {
   return <div className="split" ref={box}>
     <button type="button" className="btn split-main" onClick={() => { setMenu(false); start(); }} disabled={running || !types.length}>
       <span className={`split-icon ${running ? "spin" : ""}`} aria-hidden="true">↻</span>
-      {running ? "Syncing…" : "Sync games"}
+      {running ? t("common.sync.running") : t("common.sync.button")}
       {!running && types.length < TYPES.length && types.length > 0 && <span className="split-badge">{types.length}/{TYPES.length}</span>}
     </button>
     <button type="button" className="btn split-caret" aria-haspopup="true" aria-expanded={menu}
-      aria-label="Choose what to sync" disabled={running} onClick={() => setMenu((o) => !o)}>{menu ? "▲" : "▼"}</button>
-    {menu && <div className="split-menu" role="group" aria-label="Match types to sync">
-      <h4>Sync these</h4>
+      aria-label={t("common.sync.choose")} disabled={running} onClick={() => setMenu((o) => !o)}>{menu ? "▲" : "▼"}</button>
+    {menu && <div className="split-menu" role="group" aria-label={t("common.sync.match_types")}>
+      <h4>{t("common.sync.heading")}</h4>
       {TYPES.map(([k, label]) => <label className="split-option" key={k}>
         <input type="checkbox" checked={types.includes(k)} onChange={() => toggle(k)} />{label}
       </label>)}
-      {!types.length && <p className="split-hint">Pick at least one type.</p>}
+      {!types.length && <p className="split-hint">{t("common.sync.pick_one")}</p>}
     </div>}
   </div>;
 }
