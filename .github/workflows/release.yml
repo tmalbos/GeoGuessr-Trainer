@@ -1,0 +1,42 @@
+name: Release
+
+# Push a tag like v1.0.0 and this builds the frontend and publishes the release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
+
+      - name: Package the app
+        run: |
+          mkdir stage
+          git archive HEAD | tar -x -C stage
+          rm -rf stage/.github stage/tests stage/frontend
+          mkdir -p stage/frontend
+          cp -r frontend/dist stage/frontend/dist
+          (cd stage && zip -qr ../PlonkMe.zip .)
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            PlonkMe.zip installer/install.ps1 installer/Install-PlonkMe.cmd \
+            --title "$GITHUB_REF_NAME" --generate-notes

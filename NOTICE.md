@@ -4,7 +4,7 @@ This file lists the third-party material this project uses or distributes, and t
 The source code is licensed separately (see `LICENSE`). The data packs are separate downloads and each
 carries its own license, listed below.
 
-## Geographic data (geo data pack)
+## Geographic data
 
 Which source each country comes from is recorded in `docs/maps-sources.md`.
 
@@ -16,7 +16,8 @@ Which source each country comes from is recorded in `docs/maps-sources.md`.
 | Administrative divisions of the United Arab Emirates | [COD-EM UAE](https://data.humdata.org/dataset/cod-em-are), Humanitarian Data Exchange | See the dataset page |
 | Outline of Aruba | [geodataviewer.com](https://geodataviewer.com/tools/download-boundaries) | See the site |
 | Biomes | RESOLVE Ecoregions 2017: Dinerstein et al. (2017), "An Ecoregion-Based Approach to Protecting Half the Terrestrial Realm", *BioScience* 67(6) | CC BY 4.0 |
-| Urban areas | TODO: source and license | TODO |
+| Urban areas | [Natural Earth](https://www.naturalearthdata.com/) 1:10m Urban Areas | Public domain |
+| World map and country shapes shown in Explore (included in the app) | [geoBoundaries](https://www.geoboundaries.org/) CGAZ (ADM0 and ADM1) | CC BY 4.0 |
 
 The OpenStreetMap-derived files in the data pack are a derived database under the ODbL: they are
 shared under the same license, with the same attribution.
