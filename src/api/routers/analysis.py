@@ -10,6 +10,7 @@ from src.analysis.report import available_levels, build_groups, load_rounds
 from src.analysis.scoring import score_tiers
 from src.analysis.zone_stats import analyze
 from src.api.deps import get_ctx
+from src.i18n.lang import t
 
 MIN_ROUNDS = 10
 DEFAULT_FILTERS = {"match_type": "daily", "move_type": "moving", "time_limit_sec": 180}
@@ -66,7 +67,7 @@ async def analysis_filters(request: Request):
         ),
         "combos": combos,
         "default": DEFAULT_FILTERS,
-        "tiers": score_tiers(),
+        "tiers": await score_tiers(),
     }
 
 
@@ -79,7 +80,9 @@ async def levels(
 ):
     tl = _parse_time_limit(time_limit)
     lv = await available_levels(get_ctx(request).db_adapter, MIN_ROUNDS, match_type, move_type, tl)
-    return [{"level": k, "label": label, "zones": n} for k, label, n in lv]
+    return [
+        {"level": k, "label": await t(f"analysis.levels.{k}"), "zones": n} for k, _label, n in lv
+    ]
 
 
 @router.get("/analysis/country/{code}")
@@ -99,7 +102,7 @@ async def country_analysis(code: str, request: Request):
     rounds = await load_rounds(db, combo["match_type"], combo["move_type"], combo["time_limit_sec"])
     name = row["name"]
     total = sum(1 for r in rounds if (r.get("real_geo") or {}).get("country") == name)
-    stats = analyze(rounds, "country").zones.get(name)
+    stats = (await analyze(rounds, "country")).zones.get(name)
     tl = combo["time_limit_sec"]
     mode = {
         "match_type": combo["match_type"],
@@ -121,7 +124,7 @@ async def analysis(
     tl = _parse_time_limit(time_limit)
     rounds = await load_rounds(get_ctx(request).db_adapter, match_type, move_type, tl)
     geo = None if level == "general" else level
-    result = analyze(rounds, geo)
+    result = await analyze(rounds, geo)
     groups = build_groups(rounds, geo)
     child = CHILD_LEVEL.get(level)
     codes = await _country_codes(request) if "country" in {geo, child} else {}

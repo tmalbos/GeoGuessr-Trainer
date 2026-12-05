@@ -1,0 +1,17 @@
+title: Análisis
+
+ranks:
+  clueless: Despistado
+  gullible: Crédulo
+  sloppy: Descuidado
+  decent: Decente
+  savvy: Astuto
+  legendary: Legendario
+  insane: Insano
+  flawless: Impecable
+
+levels:
+  general: General
+  continent: Continente
+  biome: Bioma
+  country: País

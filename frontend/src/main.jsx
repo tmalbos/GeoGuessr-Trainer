@@ -1,6 +1,8 @@
 import { createRoot } from "react-dom/client";
 import App from "./app.jsx";
 import { ToastProvider } from "./components/Toast.jsx";
+import { api } from "./lib/api.js";
+import { I18nProvider, preloadNamespace } from "./lib/i18n.jsx";
 import { initMapProvider } from "./lib/mapProviders.js";
 import { loadMeta } from "./lib/meta.js";
 import { SyncProvider } from "./lib/sync.jsx";
@@ -52,8 +54,12 @@ async function boot() {
     await initMapProvider();
     root.render(<Boot message="Loading clue settings…" />);
     await loadMeta();
+    const { lang } = await api("/i18n").catch(() => ({ lang: "en" }));
+    await preloadNamespace(lang, "common").catch(() => {});
     root.render(
-      <ToastProvider><SyncProvider><App /></SyncProvider></ToastProvider>,
+      <I18nProvider lang={lang}>
+        <ToastProvider><SyncProvider><App /></SyncProvider></ToastProvider>
+      </I18nProvider>,
     );
   } catch (e) {
     console.error(e);

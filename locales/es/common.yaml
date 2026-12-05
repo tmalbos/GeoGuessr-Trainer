@@ -1,0 +1,18 @@
+app:
+  name: GeoGuessr Trainer
+
+nav:
+  label: Principal
+  explore: Explorar
+  history: Historial
+  analysis: Análisis
+  study: Estudio
+  technical: Técnico
+  settings: Ajustes
+
+sync:
+  button: Sincronizar partidas
+  running: Sincronizando…
+
+errors:
+  cookie_refresh: No se pudo renovar la cookie.

@@ -4,7 +4,7 @@ import math
 import random
 import statistics
 
-from src.i18n.lang import translate
+from src.i18n.lang import t
 
 MEDIUM_CONFIDENCE_WINDOW = 30
 LOW_CONFIDENCE_WINDOW = 10
@@ -25,32 +25,35 @@ def dist_to_score(km: float) -> int:
 
 
 RANK_CUTOFFS = (
-    ("Clueless", 1000),
-    ("Gullible", 3000),
-    ("Sloppy", 4000),
-    ("Decent", 4500),
-    ("Savvy", 4900),
+    ("analysis.ranks.clueless", 1000),
+    ("analysis.ranks.gullible", 3000),
+    ("analysis.ranks.sloppy", 4000),
+    ("analysis.ranks.decent", 4500),
+    ("analysis.ranks.savvy", 4900),
 )
 # Above the last cutoff the rank depends on the share of 5K rounds: (label, minimum share), best first.
-TOP_RANKS = (("Legendary", 0.5), ("Insane", 0.2), ("Flawless", 0.05))
+TOP_RANKS = (
+    ("analysis.ranks.legendary", 0.5),
+    ("analysis.ranks.insane", 0.2),
+    ("analysis.ranks.flawless", 0.05),
+)
 
 
-def score_label(score: int, five_k_share: float = 0.0) -> str:
-    for label, cap in RANK_CUTOFFS:
+async def score_label(score: int, five_k_share: float = 0.0) -> str:
+    for key, cap in RANK_CUTOFFS:
         if score <= cap:
-            return translate(label)
-    for label, share in TOP_RANKS:
+            return await t(key)
+    for key, share in TOP_RANKS:
         if five_k_share >= share:
-            return translate(label)
-    return translate(RANK_CUTOFFS[-1][0])
+            return await t(key)
+    return await t(RANK_CUTOFFS[-1][0])
 
 
-def score_tiers() -> list[dict]:
+async def score_tiers() -> list[dict]:
     """The tier ladder, lowest first. `max` is the upper bound; the top ranks share 5000."""
-    return [
-        *({"label": translate(label), "max": cap} for label, cap in RANK_CUTOFFS),
-        *({"label": translate(label), "max": 5000} for label, _ in reversed(TOP_RANKS)),
-    ]
+    tiers = [{"label": await t(key), "max": cap} for key, cap in RANK_CUTOFFS]
+    tiers.extend([{"label": await t(key), "max": 5000} for key, _ in reversed(TOP_RANKS)])
+    return tiers
 
 
 def arrow(now_val, prev_val, lower_is_better=True) -> str:

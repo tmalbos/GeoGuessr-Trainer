@@ -17,10 +17,10 @@ from src.analysis.scoring import (
     score_label,
     stddev,
 )
-from src.i18n.lang import translate
+from src.i18n.lang import t
 
 
-def _zone_stats(rounds: list[dict], level: str | None) -> dict[str, dict]:
+async def _zone_stats(rounds: list[dict], level: str | None) -> dict[str, dict]:
     groups: dict[str, list] = defaultdict(list)
     for r in rounds:
         key = "_global_" if level is None else ((r.get("real_geo") or {}).get(level, "") or "")
@@ -67,17 +67,20 @@ def _zone_stats(rounds: list[dict], level: str | None) -> dict[str, dict]:
         five_k_share = (
             sum(dist_to_score(d) >= 5000 for d in d_high) / len(d_high) if d_high else 0.0
         )
+        level_label = await score_label(score_high, five_k_share) if score_high is not None else "—"
+        p90_label = await score_label(p90_score_high) if p90_score_high is not None else "—"
+        cons_label = await score_label(std_score_high) if std_score_high is not None else "—"
 
         result[zone] = {
             "total": len(zrounds),
             "window": len(w_high),
             "score_high": score_high,
-            "level_label": score_label(score_high, five_k_share) if score_high is not None else "—",
+            "level_label": level_label,
             "level_arrow": arrow(med_low, med_before, lower_is_better=True),
-            "p90_label": score_label(p90_score_high) if p90_score_high is not None else "—",
+            "p90_label": p90_label,
             "p90_arrow": arrow(p90_low, p90_before, lower_is_better=True),
             "p90_now_km": p90_high,
-            "cons_label": score_label(std_score_high) if std_score_high is not None else "—",
+            "cons_label": cons_label,
             "cons_arrow": arrow(std_low, std_before, lower_is_better=True),
             "std_now_km": std_high,
             "ci_lo": ci[0] if ci else None,
@@ -120,10 +123,14 @@ class AnalysisResult:
     zones: dict[str, ZoneStats]
 
 
-def analyze(rounds: list[dict], level: str | None) -> AnalysisResult:
+async def analyze(rounds: list[dict], level: str | None) -> AnalysisResult:
     """Compute analysis for a given geo level and return structured result."""
-    level_label = translate(dict(GEO_LEVELS).get(level, level) if level else "General")
-    zones_raw = _zone_stats(rounds, level)
+    level_key = level or "general"
+    if level_key in dict(GEO_LEVELS):
+        level_label = await t(f"analysis.levels.{level_key}")
+    else:
+        level_label = level_key
+    zones_raw = await _zone_stats(rounds, level)
     zones = {
         name: ZoneStats(
             total=s["total"],

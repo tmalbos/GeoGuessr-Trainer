@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from src.api.routers import (
     analysis,
     history,
+    i18n,
     osm_extract,
     pbf_admin,
     replay_report,
@@ -52,6 +53,7 @@ app = FastAPI(lifespan=lifespan)
 for router_module in (
     status,
     sync,
+    i18n,
     analysis,
     anki_export,
     history,

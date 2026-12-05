@@ -1,0 +1,17 @@
+title: Analysis
+
+ranks:
+  clueless: Clueless
+  gullible: Gullible
+  sloppy: Sloppy
+  decent: Decent
+  savvy: Savvy
+  legendary: Legendary
+  insane: Insane
+  flawless: Flawless
+
+levels:
+  general: General
+  continent: Continent
+  biome: Biome
+  country: Country

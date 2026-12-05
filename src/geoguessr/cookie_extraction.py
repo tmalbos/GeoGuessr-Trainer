@@ -9,7 +9,7 @@ import sqlite3
 import tempfile
 
 from src.geoguessr.cookie_store import save_cookie
-from src.i18n.lang import translate
+from src.i18n.lang import t
 
 browsers = [
     {
@@ -128,4 +128,4 @@ async def refresh_cookie() -> str | None:
 
         return cookie
 
-    raise RuntimeError(translate("  ⚠️  Could not refresh the cookie"))
+    raise RuntimeError(await t("common.errors.cookie_refresh"))
